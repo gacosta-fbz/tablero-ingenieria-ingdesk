@@ -1,0 +1,10 @@
+# Netlify publica la carpeta del frontend tal cual (no hay paso de build).
+[build]
+  publish = "frontend/public"
+  command = ""
+
+# Evita que el navegador guarde versiones viejas de los módulos JS tras una actualización.
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "no-cache"

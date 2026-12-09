@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tablero de Ingeniería</title>
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<div class="login-pantalla" id="loginPantalla">
+  <div class="login-caja">
+    <h2>Tablero de Ingeniería</h2>
+    <p>Inicia sesión con tu correo de la empresa</p>
+    <div id="loginMensaje" class="mensaje mensaje-error oculto"></div>
+    <input type="email" id="loginEmail" placeholder="tu@empresa.com">
+    <input type="password" id="loginPassword" placeholder="Contraseña">
+    <button class="btn btn-primario" id="btnLogin">Ingresar</button>
+    <p class="muted" style="margin-top:14px">¿No tienes cuenta? Pídele a un coordinador que te cree el acceso.</p>
+  </div>
+</div>
+
+<div class="login-pantalla oculto" id="definirContrasenaPantalla">
+  <div class="login-caja">
+    <h2>Define tu contraseña</h2>
+    <p>Elige la contraseña con la que vas a ingresar de ahora en adelante.</p>
+    <div id="definirContrasenaMensaje" class="mensaje mensaje-error oculto"></div>
+    <input type="password" id="nuevaContrasena" placeholder="Nueva contraseña (mínimo 8 caracteres)">
+    <button class="btn btn-primario" id="btnDefinirContrasena">Guardar contraseña</button>
+  </div>
+</div>
+
+<div id="appPantalla" class="oculto">
+  <div class="topbar">
+    <h1>Tablero de Ingeniería</h1>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="muted" id="nombreUsuario"></span>
+      <button class="btn btn-sm" id="btnLogout">Salir</button>
+    </div>
+  </div>
+
+  <div class="contenedor">
+    <div id="mensajeGlobal" class="mensaje oculto"></div>
+    <div class="tabs" id="tabsNav"></div>
+    <div id="panelesContenedor"></div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
