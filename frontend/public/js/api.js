@@ -33,6 +33,12 @@ async function invocarRpc(nombre, parametros) {
 async function invocarFuncion(nombre, body) {
   const { data, error } = await supabase.functions.invoke(nombre, { body });
   if (error) {
+    // La petición no llegó a la función (no está publicada con ese nombre, la
+    // bloqueó "Verify JWT" o falló al arrancar): el navegador no trae detalle.
+    if (error.name === "FunctionsFetchError" || error.name === "FunctionsRelayError") {
+      throw new Error(`No se pudo contactar la función «${nombre}» de Supabase. Revisa en Supabase → Edge Functions que exista con ese nombre `
+        + "y que «Verify JWT» esté desactivado (la función valida la sesión por su cuenta); en sus Logs verás si falló al arrancar.");
+    }
     let mensaje = error.message;
     try {
       const cuerpo = await error.context?.json?.();
