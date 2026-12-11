@@ -38,6 +38,17 @@ export function reporTarea(formularios, ctx) {
 
 export const ETIQUETA_BLOQUE = { Instalaciones: "Instalaciones y traslados", Mantenimientos: "Mantenimientos" };
 
+/** Opciones de plantilla para el filtro múltiple, agrupadas por bloque y tipo. */
+export function opcionesPlantillas(plantillas, { soloPrincipales = false, bloque = null } = {}) {
+  const grupo = (p) => (p.tipo === "re" ? "RE (comprobación eléctrica)" : p.tipo !== "principal" ? "Correcciones"
+    : ETIQUETA_BLOQUE[p.bloque] ?? "Otras");
+  const orden = (g) => ["Instalaciones y traslados", "Mantenimientos", "Otras", "RE (comprobación eléctrica)", "Correcciones"].indexOf(g);
+  return plantillas
+    .filter((p) => (!soloPrincipales || p.tipo === "principal") && (!bloque || p.bloque === bloque))
+    .map((p) => ({ valor: p.plantilla, texto: plantillaCorta(p.plantilla), grupo: grupo(p) }))
+    .sort((a, b) => orden(a.grupo) - orden(b.grupo) || a.texto.localeCompare(b.texto, "es"));
+}
+
 export const ESTADO_ASIGNACION = {
   pendiente: ["Pendiente", "espera"],
   no_auditable_solicitada: ["No auditable: por confirmar", "alerta"],

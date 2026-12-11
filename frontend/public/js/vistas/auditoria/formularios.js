@@ -3,10 +3,11 @@
 import { buscarFormularios, listarAsignacionesDeCodigos, asignarFormularios } from "../../api.js";
 import { esc, formatearFechaHora, textoError, avisar, pedirDatos, haceDiasISO, hoyISO } from "../../util.js";
 import { estaViva } from "../../domain/auditoria.js";
-import { plantillaCorta, badgeSytex, etiquetaEstado } from "./contexto.js";
+import { plantillaCorta, badgeSytex, etiquetaEstado, opcionesPlantillas } from "./contexto.js";
+import { crearSelectorMultiple } from "../../selectorMultiple.js";
 import { mejorarTabla } from "../../tablas.js";
 
-const filtros = { texto: "", estado: "", plantilla: "", desde: "", hasta: "" };
+const filtros = { texto: "", estados: [], plantillas: [], desde: "", hasta: "" };
 const LIMITE = 300;
 
 export async function render(contenedor, ctx) {
@@ -18,14 +19,8 @@ export async function render(contenedor, ctx) {
       <div class="cabecera-card">
         <div class="acciones-fila">
           <input id="fTexto" type="text" placeholder="Código o tarea (FO-…, TA-…)" style="min-width:200px">
-          <select id="fEstado">
-            <option value="">Todos los estados</option>
-            <option value="Enviado">Enviado</option>
-            <option value="Aprobado">Aprobado</option>
-            <option value="Cancelado">Cancelado</option>
-          </select>
-          <select id="fPlantilla"><option value="">Todas las plantillas</option>
-            ${ctx.plantillas.map((p) => `<option value="${esc(p.plantilla)}">${esc(plantillaCorta(p.plantilla))}${p.tipo !== "principal" ? ` (${p.tipo === "re" ? "RE" : "corrección"})` : ""}</option>`).join("")}</select>
+          <span id="fEstado"></span>
+          <span id="fPlantilla"></span>
           <label class="muted">Enviado del <input id="fDesde" type="date"></label>
           <label class="muted">al <input id="fHasta" type="date"></label>
           <button class="btn btn-sm" id="btnBuscar">Buscar</button>
@@ -49,8 +44,15 @@ export async function render(contenedor, ctx) {
 
   const $ = (s) => contenedor.querySelector(s);
   $("#fTexto").value = filtros.texto;
-  $("#fEstado").value = filtros.estado;
-  $("#fPlantilla").value = filtros.plantilla;
+  $("#fEstado").replaceWith(crearSelectorMultiple({
+    etiqueta: "Estado", seleccion: filtros.estados,
+    opciones: ["Enviado", "Aprobado", "Cancelado"].map((e) => ({ valor: e, texto: e })),
+    alCambiar: (v) => { filtros.estados = v; buscar().catch((err) => avisar(textoError(err))); },
+  }));
+  $("#fPlantilla").replaceWith(crearSelectorMultiple({
+    etiqueta: "Plantilla", textoTodos: "Todas", seleccion: filtros.plantillas, opciones: opcionesPlantillas(ctx.plantillas),
+    alCambiar: (v) => { filtros.plantillas = v; buscar().catch((err) => avisar(textoError(err))); },
+  }));
   $("#fDesde").value = filtros.desde;
   $("#fHasta").value = filtros.hasta;
 
@@ -59,14 +61,13 @@ export async function render(contenedor, ctx) {
 
   const buscar = async () => {
     Object.assign(filtros, {
-      texto: $("#fTexto").value, estado: $("#fEstado").value, plantilla: $("#fPlantilla").value,
-      desde: $("#fDesde").value, hasta: $("#fHasta").value,
+      texto: $("#fTexto").value, desde: $("#fDesde").value, hasta: $("#fHasta").value,
     });
     $("#filas").innerHTML = '<tr><td colspan="9" class="muted">Buscando…</td></tr>';
     // Si se busca un código o tarea puntual, no se limita por fechas.
     const conTexto = filtros.texto.trim() !== "";
     const forms = await buscarFormularios({
-      texto: filtros.texto, estado: filtros.estado, plantilla: filtros.plantilla,
+      texto: filtros.texto, estado: filtros.estados, plantilla: filtros.plantillas,
       desdeISO: conTexto ? "" : filtros.desde, hastaISO: conTexto ? "" : filtros.hasta, limite: LIMITE,
     });
     const asignaciones = await listarAsignacionesDeCodigos(forms.map((f) => f.codigo));
@@ -112,7 +113,6 @@ export async function render(contenedor, ctx) {
 
   $("#btnBuscar").addEventListener("click", () => buscar().catch((err) => avisar(textoError(err))));
   $("#fTexto").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("#btnBuscar").click(); });
-  ["#fEstado", "#fPlantilla"].forEach((s) => $(s).addEventListener("change", () => $("#btnBuscar").click()));
 
   $("#filas").addEventListener("change", (ev) => {
     const tr = ev.target.closest("tr[data-codigo]");

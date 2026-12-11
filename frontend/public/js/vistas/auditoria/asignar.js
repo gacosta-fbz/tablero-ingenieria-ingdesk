@@ -14,10 +14,12 @@ import {
 } from "../../domain/reparto.js";
 import { mejorarTabla } from "../../tablas.js";
 import { estadoPausas, pausasPendientesMin } from "../../domain/pausas.js";
-import { plantillaCorta, reporTarea, ETIQUETA_BLOQUE } from "./contexto.js";
+import { plantillaCorta, reporTarea, ETIQUETA_BLOQUE, opcionesPlantillas } from "./contexto.js";
+import { crearSelectorMultiple } from "../../selectorMultiple.js";
 
 let bloqueActual = "Instalaciones";
 let criterio = "nivelar";
+let plantillasElegidas = []; // filtro de plantillas de la bandeja (vacío = todas)
 
 const ETIQUETA_JORNADA = {
   en_jornada: ["En jornada", "ok"],
@@ -91,7 +93,7 @@ export async function render(contenedor, ctx) {
         <div class="cabecera-card">
           <div class="segmentado" id="bloques"></div>
           <div class="acciones-fila">
-            <select id="fPlantilla"></select>
+            <span id="fPlantilla"></span>
             <input id="fTexto" type="text" placeholder="Código, tarea o proyecto" style="min-width:200px">
             <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fRe"> Solo con RE pendiente</label>
           </div>
@@ -199,12 +201,12 @@ export async function render(contenedor, ctx) {
 
   // --- Bandeja ---
   const visibles = () => {
-    const plantilla = $("#fPlantilla").value;
+    const plantillas = new Set(plantillasElegidas);
     const texto = $("#fTexto").value.trim().toLowerCase();
     const soloRe = $("#fRe").checked;
     return libres
       .filter((f) => f.familia === bloqueActual)
-      .filter((f) => !plantilla || f.plantilla === plantilla)
+      .filter((f) => plantillas.size === 0 || plantillas.has(f.plantilla))
       .filter((f) => !soloRe || (f.tarea && re.has(f.tarea)))
       .filter((f) => !texto || [f.codigo, f.tarea, f.proyecto].some((v) => (v || "").toLowerCase().includes(texto)));
   };
@@ -218,9 +220,15 @@ export async function render(contenedor, ctx) {
       marcarDisponibles();
       pintarTodo();
     }));
-    const plantillas = ctx.plantillas.filter((p) => p.tipo === "principal" && p.bloque === bloqueActual);
-    $("#fPlantilla").innerHTML = `<option value="">Todas las plantillas</option>` +
-      plantillas.map((p) => `<option value="${esc(p.plantilla)}">${esc(plantillaCorta(p.plantilla))}</option>`).join("");
+    // Filtro de plantillas (varias a la vez) del bloque actual.
+    const opciones = opcionesPlantillas(ctx.plantillas, { soloPrincipales: true, bloque: bloqueActual });
+    plantillasElegidas = plantillasElegidas.filter((v) => opciones.some((o) => o.valor === v));
+    const selector = crearSelectorMultiple({
+      etiqueta: "Plantilla", textoTodos: "Todas", opciones, seleccion: plantillasElegidas,
+      alCambiar: (v) => { plantillasElegidas = v; pintarFilas(); },
+    });
+    selector.dataset.filtro = "plantilla";
+    contenedor.querySelector('#fPlantilla, [data-filtro="plantilla"]').replaceWith(selector);
     $("#auditorUno").innerHTML = opcionesUno();
     $("#audDisponibles").textContent = `Disponibles para ${ETIQUETA_BLOQUE[bloqueActual].toLowerCase()}`;
   };
@@ -375,7 +383,7 @@ export async function render(contenedor, ctx) {
     seleccion.clear();
     pintarFilas();
   });
-  ["#fPlantilla", "#fTexto", "#fRe"].forEach((s) => $(s).addEventListener(s === "#fTexto" ? "input" : "change", pintarFilas));
+  ["#fTexto", "#fRe"].forEach((s) => $(s).addEventListener(s === "#fTexto" ? "input" : "change", pintarFilas));
   $("#modo").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => ponerModo(b.dataset.modo)));
   $("#criterio").addEventListener("change", (ev) => {
     criterio = ev.target.value;

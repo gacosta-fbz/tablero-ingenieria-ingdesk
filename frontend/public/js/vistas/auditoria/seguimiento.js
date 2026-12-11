@@ -10,10 +10,11 @@ import {
 } from "../../util.js";
 import { estaViva, estadoValidacion } from "../../domain/auditoria.js";
 import { atrasoNeto } from "../../domain/pausas.js";
-import { plantillaCorta, reporTarea, etiquetaEstado, badgeSytex } from "./contexto.js";
+import { plantillaCorta, reporTarea, etiquetaEstado, badgeSytex, opcionesPlantillas } from "./contexto.js";
+import { crearSelectorMultiple } from "../../selectorMultiple.js";
 import { mejorarTabla } from "../../tablas.js";
 
-const filtros = { auditor: "", tipo: "", periodo: "vivas", texto: "", soloAtrasadas: false };
+const filtros = { auditores: [], plantillas: [], tipo: "", periodo: "vivas", texto: "", soloAtrasadas: false };
 let desuscribir = null;
 
 export async function render(contenedor, ctx, nav) {
@@ -21,8 +22,8 @@ export async function render(contenedor, ctx, nav) {
     <div class="card">
       <div class="cabecera-card">
         <div class="acciones-fila">
-          <select id="fAuditor"><option value="">Todos los auditores</option>
-            ${ctx.auditores.map((a) => `<option value="${esc(a.uid)}">${esc(a.nombre)}</option>`).join("")}</select>
+          <span id="fAuditor"></span>
+          <span id="fPlantillaS"></span>
           <select id="fTipo">
             <option value="">Auditorías y revisiones</option>
             <option value="auditoria">Solo auditorías</option>
@@ -59,7 +60,15 @@ export async function render(contenedor, ctx, nav) {
     </div>`;
 
   const $ = (s) => contenedor.querySelector(s);
-  $("#fAuditor").value = filtros.auditor;
+  $("#fAuditor").replaceWith(crearSelectorMultiple({
+    etiqueta: "Auditor", seleccion: filtros.auditores,
+    opciones: ctx.auditores.map((a) => ({ valor: a.uid, texto: a.nombre })),
+    alCambiar: (v) => { filtros.auditores = v; pintar(); },
+  }));
+  $("#fPlantillaS").replaceWith(crearSelectorMultiple({
+    etiqueta: "Plantilla", textoTodos: "Todas", seleccion: filtros.plantillas, opciones: opcionesPlantillas(ctx.plantillas, { soloPrincipales: true }),
+    alCambiar: (v) => { filtros.plantillas = v; pintar(); },
+  }));
   $("#fTipo").value = filtros.tipo;
   $("#fPeriodo").value = filtros.periodo;
   $("#fTexto").value = filtros.texto;
@@ -99,7 +108,8 @@ export async function render(contenedor, ctx, nav) {
   };
 
   const visibles = () => filas.filter(({ a, f, tiempo }) =>
-    (!filtros.auditor || a.auditorId === filtros.auditor)
+    (filtros.auditores.length === 0 || filtros.auditores.includes(a.auditorId))
+    && (filtros.plantillas.length === 0 || filtros.plantillas.includes(f?.plantilla))
     && (!filtros.tipo || a.tipo === filtros.tipo)
     && (!filtros.soloAtrasadas || (estaViva(a.estado) && tiempo.atrasada))
     && (!filtros.texto || [a.codigo, f?.tarea].some((v) => (v || "").toLowerCase().includes(filtros.texto.toLowerCase()))));
@@ -154,7 +164,6 @@ export async function render(contenedor, ctx, nav) {
     filtros[clave] = el.type === "checkbox" ? el.checked : el.value;
     if (clave === "periodo" && antes !== filtros.periodo) await cargar(); else pintar();
   });
-  alCambiarFiltro("auditor", $("#fAuditor"));
   alCambiarFiltro("tipo", $("#fTipo"));
   alCambiarFiltro("periodo", $("#fPeriodo"));
   alCambiarFiltro("texto", $("#fTexto"), "input");

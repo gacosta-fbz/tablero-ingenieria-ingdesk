@@ -255,8 +255,10 @@ export async function obtenerFormulariosDeTareas(tareas) {
  */
 export async function buscarFormularios({ texto = "", estado = "", plantilla = "", desdeISO = "", hastaISO = "", limite = 300 } = {}) {
   let q = supabase.from("formularios").select("*");
-  if (estado) q = q.eq("estado_sytex", estado);
-  if (plantilla) q = q.eq("plantilla", plantilla);
+  // estado y plantilla: un valor o una lista (vacío = todos).
+  const lista = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  if (lista(estado).length) q = q.in("estado_sytex", lista(estado));
+  if (lista(plantilla).length) q = q.in("plantilla", lista(plantilla));
   if (desdeISO) q = q.gte("enviado_el", `${desdeISO}T00:00:00`);
   if (hastaISO) q = q.lte("enviado_el", `${hastaISO}T23:59:59`);
   const t = texto.trim().replace(/[,()*]/g, "");

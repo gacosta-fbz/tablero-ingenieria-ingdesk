@@ -164,3 +164,19 @@ html[data-grosor="media"] :is(h1,h2,h3,strong,b,th,.tab.activa,.subtab.activa,.m
 html[data-grosor="gruesa"] :is(h1,h2,h3,strong,b,th,.tab.activa,.subtab.activa,.metrica .valor,.btn-primario,.badge,.contador){font-weight:800}
 html[data-grosor="gruesa"] .muted{color:var(--text2)}
 input,select,textarea,button{font-weight:inherit}
+
+/* Filtro de selección múltiple */
+.multi{position:relative;display:inline-block}
+.multi>summary{list-style:none;margin:0}
+.multi>summary::-webkit-details-marker{display:none}
+.multi-boton{max-width:320px;overflow:hidden;text-overflow:ellipsis}
+.multi-boton.multi-activo{border-color:var(--accent);color:var(--accent)}
+.multi-menu{left:0;right:auto;width:320px;padding:8px}
+.multi-buscar{width:100%;margin-bottom:6px}
+.multi-lista{max-height:min(320px,50vh);overflow:auto}
+.multi-grupo{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;padding:8px 6px 2px}
+.multi-opcion{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:transparent;border:0;color:var(--text);padding:6px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px}
+.multi-opcion:hover{background:var(--bg3)}
+.multi-opcion.marcada{background:var(--sel)}
+.multi-check{width:16px;flex:none;color:var(--accent);font-weight:700}
+.multi-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);margin-top:6px;padding-top:8px}
