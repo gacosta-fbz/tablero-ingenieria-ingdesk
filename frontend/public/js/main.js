@@ -1,6 +1,7 @@
 import { supabase } from "./supabaseClient.js";
 import { obtenerColaborador } from "./api.js";
-import { mostrarMensaje, ocultarMensaje, textoError, esc } from "./util.js";
+import { mostrarMensaje, ocultarMensaje, textoError, esc, avisar } from "./util.js";
+import { montarMenuPreferencias } from "./preferencias.js";
 import * as vistaColaboradores from "./vistas/colaboradores.js";
 import * as vistaAuditoriaCoordinador from "./vistas/auditoriaCoordinador.js";
 import * as vistaAuditoriaAuditor from "./vistas/auditoriaAuditor.js";
@@ -59,6 +60,7 @@ document.getElementById("btnDefinirContrasena").addEventListener("click", async 
 });
 
 document.getElementById("btnLogout").addEventListener("click", () => supabase.auth.signOut());
+montarMenuPreferencias(document.getElementById("topbarDerecha"));
 
 let pestanas = [];
 let uidPintado = null; // para no redibujar todo en cada renovación de token
@@ -84,6 +86,7 @@ supabase.auth.onAuthStateChange((evento, session) => {
 async function mostrarSesion(usuario) {
   if (!usuario) {
     uidPintado = null;
+    clearInterval(temporizador);
     loginPantalla.classList.remove("oculto");
     definirContrasenaPantalla.classList.add("oculto");
     appPantalla.classList.add("oculto");
@@ -119,6 +122,69 @@ async function mostrarSesion(usuario) {
 
   pestanas = construirPestanas(colaborador);
   pintarNav(colaborador);
+  firmaPerfil = firmar(colaborador);
+  iniciarVigilancia();
+}
+
+// --- Revisión de la sesión en segundo plano -------------------------------
+// Además de que cada consulta pasa por las reglas de acceso (RLS) de
+// Supabase con el token de la persona, el tablero revisa cada pocos minutos
+// y al volver a la pestaña que:
+//   * el token siga siendo válido para el servidor (getUser lo comprueba
+//     con Supabase, no solo lo lee del navegador);
+//   * el colaborador siga activo (si lo desactivan, se cierra la sesión);
+//   * sus permisos no hayan cambiado (si cambian, se rehace el menú).
+// Un corte de internet no cierra la sesión: solo se actúa ante una
+// respuesta clara del servidor.
+const MINUTOS_REVISION = 5;
+let firmaPerfil = null;
+let temporizador = null;
+let revisando = false;
+const firmar = (c) => JSON.stringify({ activo: c.activo, permisos: c.permisos ?? {} });
+
+function iniciarVigilancia() {
+  clearInterval(temporizador);
+  temporizador = setInterval(() => revisarSesion(), MINUTOS_REVISION * 60e3);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") revisarSesion();
+});
+
+async function cerrarPorSeguridad(texto) {
+  clearInterval(temporizador);
+  await supabase.auth.signOut().catch(() => {});
+  const mensajeLogin = document.getElementById("loginMensaje");
+  mostrarMensaje(mensajeLogin, texto, "error");
+}
+
+async function revisarSesion() {
+  if (!uidPintado || requiereDefinirContrasena || revisando) return;
+  revisando = true;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (error) {
+      const invalida = error.status === 401 || error.status === 403 || error.name === "AuthSessionMissingError";
+      if (invalida) await cerrarPorSeguridad("Tu sesión terminó o ya no es válida. Vuelve a ingresar.");
+      return;
+    }
+    const colaborador = await obtenerColaborador(data.user.id);
+    if (!colaborador || !colaborador.activo) {
+      await cerrarPorSeguridad("Tu usuario fue desactivado. Si crees que es un error, habla con un coordinador.");
+      return;
+    }
+    const firma = firmar(colaborador);
+    if (firma !== firmaPerfil) {
+      firmaPerfil = firma;
+      pestanas = construirPestanas(colaborador);
+      pintarNav(colaborador);
+      avisar("Tus permisos cambiaron: se actualizó el menú.", "ok");
+    }
+  } catch {
+    // Sin conexión o error pasajero: se vuelve a intentar en la próxima revisión.
+  } finally {
+    revisando = false;
+  }
 }
 
 function construirPestanas(colaborador) {

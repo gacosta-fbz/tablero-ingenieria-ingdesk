@@ -253,9 +253,6 @@ export async function crearServidor({ PGlite, pgcrypto, fsBundle, dataDir, alPro
     const correoSytex = cuerpo.correoSytex ? String(cuerpo.correoSytex).trim().toLowerCase() : null;
     const familia = cuerpo.familiaAuditoria || null;
     if (familia && !["Instalaciones", "Mantenimientos"].includes(familia)) return [400, { error: "Familia de auditoría inválida." }];
-    if ((cuerpo.accion === "crear" || cuerpo.accion === "actualizar") && p.auditor && !familia) {
-      return [400, { error: "Un auditor necesita una familia (Instalaciones o Mantenimientos)." }];
-    }
 
     if (cuerpo.accion === "crear") {
       const { nombre, correo, pais, ciudadProvincia } = cuerpo;

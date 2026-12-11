@@ -74,3 +74,21 @@ test("sugerir: llena cada cola hasta el objetivo o lo que le queda de jornada", 
   assert.deepEqual(r.codigos, forms.slice(0, 8).map((f) => f.codigo), "toma los más antiguos");
   assert.deepEqual(sugerirReparto(forms.slice(0, 1), [{ id: "a" }, { id: "b" }], 60).codigos, ["F00"]);
 });
+
+test("prioridad: Sitoc primero y, dentro de cada grupo, lo más antiguo", async () => {
+  const { clavesPrioridad, esPrioritario, ordenarParaAsignar } = await import("../reparto.js");
+  const claves = clavesPrioridad(" Sitoc , ,Otra ");
+  assert.deepEqual(claves, ["sitoc", "otra"]);
+  assert.equal(esPrioritario({ proyecto: "Contratista - Colombia - Cartagena - SITOC" }, claves), true);
+  assert.equal(esPrioritario({ proyecto: "Proyecto - Colombia" }, claves), false);
+  assert.equal(esPrioritario({ proyecto: "Sitoc" }, []), false);
+  const lista = [
+    { codigo: "A", proyecto: "Proyecto", enviadoEl: 1 },
+    { codigo: "B", proyecto: "x Sitoc", enviadoEl: 5 },
+    { codigo: "C", proyecto: "Proyecto", enviadoEl: 0 },
+    { codigo: "D", proyecto: "Sitoc y", enviadoEl: 3 },
+  ];
+  assert.deepEqual(ordenarParaAsignar(lista, claves).map((f) => f.codigo), ["D", "B", "C", "A"]);
+  assert.deepEqual(lista.map((f) => f.codigo), ["A", "B", "C", "D"], "no modifica la original");
+  assert.deepEqual(ordenarParaAsignar(lista, []).map((f) => f.codigo), ["C", "A", "D", "B"]);
+});

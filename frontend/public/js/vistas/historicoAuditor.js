@@ -1,0 +1,106 @@
+// "Histórico y rendimiento" del auditor: lo que cerró en un periodo, con su
+// ritmo frente al tiempo estándar de cada plantilla. Ver domain/rendimiento.js.
+import { listarAsignaciones, obtenerFormularios, listarPlantillas, listarPausas } from "../api.js";
+import { esc, formatearFechaHora, formatearMinutos, haceDiasISO } from "../util.js";
+import { rendimiento, MAX_EFECTIVO_MIN } from "../domain/rendimiento.js";
+import { plantillaCorta, etiquetaEstado } from "./auditoria/contexto.js";
+import { mejorarTabla } from "../tablas.js";
+
+let dias = 7;
+
+const pct = (n) => (n == null ? "—" : `${n} %`);
+const claseRitmo = (r) => (r == null ? "" : r >= 100 ? "ok" : r >= 80 ? "espera" : "alerta");
+const fechaCorta = (iso) => {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(a, m - 1, d).toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
+};
+
+export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
+  contenedor.innerHTML = `
+    <div class="card">
+      <div class="cabecera-card">
+        <h3>Histórico y rendimiento</h3>
+        <select id="hPeriodo">
+          <option value="7">Últimos 7 días</option>
+          <option value="30">Últimos 30 días</option>
+          <option value="90">Últimos 90 días</option>
+        </select>
+      </div>
+      <p class="muted">Cuenta lo que cerraste en el periodo. <strong>Ritmo</strong> = tiempo estándar de las plantillas ÷ tu tiempo efectivo:
+      100 % es ir justo al estándar; más de 100 %, más rápido. El tiempo efectivo de cada formulario va desde tu cierre anterior
+      (o su asignación, si llegó después) hasta su cierre, sin pausas ni esperas de ayuda, y con un tope de ${MAX_EFECTIVO_MIN} min.</p>
+    </div>
+    <div id="hCuerpo"><p class="muted">Cargando…</p></div>`;
+  const $ = (s) => contenedor.querySelector(s);
+  $("#hPeriodo").value = String(dias);
+  $("#hPeriodo").addEventListener("change", (ev) => {
+    dias = Number(ev.target.value);
+    cargar();
+  });
+
+  const cargar = async () => {
+    const cuerpo = $("#hCuerpo");
+    cuerpo.innerHTML = '<p class="muted">Cargando…</p>';
+    const desde = `${haceDiasISO(dias)}T00:00:00`;
+    const [asignaciones, plantillas, pausas] = await Promise.all([
+      listarAsignaciones({ auditorId: yo.uid, cerradasDesdeISO: desde }),
+      listarPlantillas(),
+      listarPausas({ colaboradorId: yo.uid, desdeISO: new Date(Date.parse(desde) - 24 * 3600e3).toISOString() }).catch(() => []),
+    ]);
+    const sla = new Map(plantillas.map((p) => [p.plantilla, p.slaMinutos]));
+    const forms = new Map((await obtenerFormularios(asignaciones.map((a) => a.codigo))).map((f) => [f.codigo, f]));
+    const r = rendimiento(asignaciones.map((a) => {
+      const f = forms.get(a.codigo);
+      return { ...a, f, slaMin: a.tipo === "auditoria" ? sla.get(f?.plantilla) ?? null : null };
+    }), { pausas, zona });
+    const s = r.resumen;
+    const maxDia = Math.max(1, ...r.dias.map((d) => d.validadas));
+
+    cuerpo.innerHTML = `
+      <div class="grid-metricas">
+        <div class="metrica"><div class="etiqueta">Validadas</div><div class="valor">${s.validadas}</div></div>
+        <div class="metrica"><div class="etiqueta">A tiempo</div><div class="valor">${pct(s.pctATiempo)}</div><div class="muted">${s.aTiempo} de ${s.validadas}</div></div>
+        <div class="metrica"><div class="etiqueta">Ritmo</div><div class="valor"><span class="etiqueta-estado ${claseRitmo(s.ritmo)}" style="font-size:inherit">${pct(s.ritmo)}</span></div>
+          <div class="muted">${formatearMinutos(s.estandarMin)} estándar en ${formatearMinutos(s.trabajadoMin)}</div></div>
+        <div class="metrica"><div class="etiqueta">Promedio por formulario</div><div class="valor">${s.promedioMin == null ? "—" : formatearMinutos(s.promedioMin)}</div></div>
+        <div class="metrica"><div class="etiqueta">Revisiones de auditoría</div><div class="valor">${s.revisiones}</div></div>
+        <div class="metrica"><div class="etiqueta">No auditables</div><div class="valor">${s.noAuditables}</div>
+          ${s.cerradasPorOtro || s.reasignadas ? `<div class="muted">${s.cerradasPorOtro} cerrada(s) por otro · ${s.reasignadas} reasignada(s)</div>` : ""}</div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:10px">Formularios cerrados</h3>
+          <div class="tabla-alta"><table>
+            <thead><tr><th>Código / tarea</th><th>Plantilla</th><th data-oculta>Proyecto</th><th>Tipo</th><th data-oculta>Asignado</th>
+              <th>Cerrado</th><th>Tiempo efectivo</th><th>Estándar</th><th>Resultado</th></tr></thead>
+            <tbody>${r.filas.slice().reverse().map((x) => `<tr>
+              <td><span class="codigo">${esc(x.codigo)}</span><div class="muted codigo">${esc(x.f?.tarea ?? "")}</div></td>
+              <td>${esc(plantillaCorta(x.f?.plantilla))}</td>
+              <td class="muted">${esc(x.f?.proyecto ?? "")}</td>
+              <td>${x.tipo === "revision" ? '<span class="chip">Revisión</span>' : "Auditoría"}</td>
+              <td data-orden="${x.asignadoEnMs}" class="nowrap">${formatearFechaHora(x.asignadoEnMs)}</td>
+              <td data-orden="${x.cerradoEnMs}" class="nowrap">${formatearFechaHora(x.cerradoEnMs)}</td>
+              <td data-orden="${x.efectivoMin ?? ""}">${x.efectivoMin == null ? "—" : `<span class="${x.aTiempo === false ? "etiqueta-estado alerta" : ""}">${formatearMinutos(x.efectivoMin)}</span>`}</td>
+              <td data-orden="${x.slaMin ?? ""}">${x.slaMin ? `${x.slaMin} min` : "—"}</td>
+              <td>${etiquetaEstado(x.estado)}</td>
+            </tr>`).join("") || '<tr><td colspan="9" class="muted">No cerraste formularios en este periodo.</td></tr>'}</tbody>
+          </table></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:10px">Por día</h3>
+          <table>
+            <thead><tr><th>Día</th><th>Validadas</th><th>A tiempo</th><th>Ritmo</th></tr></thead>
+            <tbody>${r.dias.map((d) => `<tr>
+              <td class="nowrap">${esc(fechaCorta(d.fecha))}</td>
+              <td><div class="carga"><div class="barra"><span style="width:${Math.round((d.validadas / maxDia) * 100)}%"></span></div><span>${d.validadas}</span></div></td>
+              <td>${pct(d.pctATiempo)}</td>
+              <td title="${formatearMinutos(d.estandarMin)} estándar en ${formatearMinutos(d.trabajadoMin)}"><span class="etiqueta-estado ${claseRitmo(d.ritmo)}">${pct(d.ritmo)}</span></td>
+            </tr>`).join("") || '<tr><td colspan="4" class="muted">Sin cierres.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>`;
+    mejorarTabla(cuerpo.querySelector(".tabla-alta table"), { id: "historico" });
+  };
+
+  await cargar();
+}

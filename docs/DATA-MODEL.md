@@ -33,7 +33,7 @@ asignación puntual. Lo que sí es fijo aquí son los **permisos**.
 | `permiso_auditor` | boolean | puede recibir tareas de Auditoría |
 | `permiso_interventoria` | boolean | participa en el pool de Analista/Auditor de Interventoría |
 | `permiso_coordinador_interventoria` | boolean | crea proyectos, asigna responsables de etapas, descarta/reabre etapas (desde 0003) |
-| `familia_auditoria` | text\|null | `"Instalaciones"` \| `"Mantenimientos"` — solo si `permiso_auditor` |
+| `familia_auditoria` | text\|null | En desuso: un auditor recibe formularios de los dos bloques. Se conserva por compatibilidad. |
 | `creado_en`, `actualizado_en` | timestamptz | |
 
 **Cómo se crea:** la Edge Function `colaboradores` (único lugar del
@@ -357,6 +357,17 @@ diferencia de una app que depende solo de reglas declarativas, aquí:
 - Toda escritura pasa por una función (`security definer`, dueña de la
   base de datos) que valida el permiso explícitamente con `auth.uid()`
   antes de tocar nada, y lo hace dentro de una transacción.
+
+## Prioridad al asignar y alertas por lote (0011)
+
+- `ajustes.prioridad_proyectos` (text, por defecto `Sitoc`): textos separados
+  por coma. Si el Proyecto de un formulario contiene alguno (sin distinguir
+  mayúsculas), sale primero en Asignar, en «Tomar los N primeros» y en
+  «Sugerir reparto»; después va lo más antiguo (`domain/reparto.js`,
+  `ordenarParaAsignar`). Se cambia con `guardar_prioridad_reparto(texto)`.
+- `resolver_alertas(ids uuid[], nota text) → int`: marca varias alertas como
+  resueltas con la misma nota (máx. 2000 por llamada). Las de `no_auditable`
+  se saltan: se confirman o se responden una por una.
 
 ## Límites del plan gratuito de Supabase
 

@@ -66,7 +66,7 @@ export function opcionesAuditores(ctx, cargaPorAuditor = new Map(), { excluir = 
     .map((a) => {
       const c = cargaPorAuditor.get(a.uid);
       const extra = c ? ` — ${c.pendientes} pend.` : "";
-      return `<option value="${esc(a.uid)}">${esc(a.nombre)}${a.familiaAuditoria ? ` (${esc(a.familiaAuditoria)})` : ""}${extra}</option>`;
+      return `<option value="${esc(a.uid)}">${esc(a.nombre)}${extra}</option>`;
     })
     .join("");
 }

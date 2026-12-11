@@ -11,6 +11,7 @@ import {
 import { estaViva, estadoValidacion } from "../../domain/auditoria.js";
 import { atrasoNeto } from "../../domain/pausas.js";
 import { plantillaCorta, reporTarea, etiquetaEstado, badgeSytex } from "./contexto.js";
+import { mejorarTabla } from "../../tablas.js";
 
 const filtros = { auditor: "", tipo: "", periodo: "vivas", texto: "", soloAtrasadas: false };
 let desuscribir = null;
@@ -43,9 +44,9 @@ export async function render(contenedor, ctx, nav) {
         <table>
           <thead><tr>
             <th style="width:28px"><input type="checkbox" id="selTodos"></th>
-            <th>Código / tarea</th><th>Plantilla</th><th>Auditor</th><th>Asignado</th><th>Sytex</th><th>Estado</th><th>Detalle</th>
+            <th>Código / tarea</th><th>Plantilla</th><th data-oculta>Proyecto</th><th>Auditor</th><th>Asignado</th><th>Sytex</th><th>Estado</th><th data-sin-orden>Detalle</th>
           </tr></thead>
-          <tbody id="filas"><tr><td colspan="8" class="muted">Cargando…</td></tr></tbody>
+          <tbody id="filas"><tr><td colspan="9" class="muted">Cargando…</td></tr></tbody>
         </table>
       </div>
       <div class="barra-accion oculto" id="barra">
@@ -132,14 +133,15 @@ export async function render(contenedor, ctx, nav) {
         <td>${viva ? `<input type="checkbox" ${sel ? "checked" : ""}>` : ""}</td>
         <td><span class="codigo">${esc(a.codigo)}</span><div class="muted codigo">${esc(f?.tarea ?? "")}</div></td>
         <td>${esc(plantillaCorta(f?.plantilla))}</td>
+        <td class="muted">${esc(f?.proyecto ?? "")}</td>
         <td>${esc(ctx.nombre(a.auditorId))}</td>
-        <td>${formatearFechaHora(a.asignadoEnMs)}
+        <td data-orden="${a.asignadoEnMs ?? ""}">${formatearFechaHora(a.asignadoEnMs)}
           <div class="${viva && tiempo.atrasada ? "etiqueta-estado alerta" : "muted"}">${viva ? `hace ${formatearMinutos(tiempo.minutos)}` : formatearMinutos(tiempo.minutos)}${tiempo.sla ? ` / ${tiempo.sla} min` : ""}</div></td>
         <td>${badgeSytex(f?.estadoSytex)}</td>
         <td>${estadoHtml}</td>
         <td>${detalle(x)}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="8" class="muted">No hay formularios en este filtro.</td></tr>`;
+    }).join("") || `<tr><td colspan="9" class="muted">No hay formularios en este filtro.</td></tr>`;
     const seleccionables = lista.filter((x) => estaViva(x.a.estado));
     $("#selTodos").checked = seleccionables.length > 0 && seleccionables.every((x) => seleccion.has(x.a.id));
     $("#nSel").textContent = seleccion.size;
@@ -176,7 +178,7 @@ export async function render(contenedor, ctx, nav) {
     if (tipos.size > 1) return avisar("Reasigna auditorías y revisiones por separado.");
     const actuales = new Set(elegidas.map((x) => x.a.auditorId));
     const opciones = ctx.auditores.filter((a) => !(actuales.size === 1 && actuales.has(a.uid)))
-      .map((a) => ({ valor: a.uid, texto: `${a.nombre}${a.familiaAuditoria ? ` (${a.familiaAuditoria})` : ""}` }));
+      .map((a) => ({ valor: a.uid, texto: a.nombre }));
     const r = await pedirDatos({
       titulo: `Reasignar ${elegidas.length} formulario(s)`,
       descripcion: "El tiempo de revisión vuelve a contar desde cero para la nueva persona. Lo que llevaba la anterior queda en su historial.",
@@ -230,5 +232,6 @@ export async function render(contenedor, ctx, nav) {
     nav?.refrescarContador?.();
   });
 
+  mejorarTabla($("#filas").closest("table"), { id: "seguimiento" });
   await cargar();
 }

@@ -4,6 +4,7 @@ import { buscarFormularios, listarAsignacionesDeCodigos, asignarFormularios } fr
 import { esc, formatearFechaHora, textoError, avisar, pedirDatos, haceDiasISO, hoyISO } from "../../util.js";
 import { estaViva } from "../../domain/auditoria.js";
 import { plantillaCorta, badgeSytex, etiquetaEstado } from "./contexto.js";
+import { mejorarTabla } from "../../tablas.js";
 
 const filtros = { texto: "", estado: "", plantilla: "", desde: "", hasta: "" };
 const LIMITE = 300;
@@ -35,9 +36,9 @@ export async function render(contenedor, ctx) {
         <table>
           <thead><tr>
             <th style="width:28px"></th>
-            <th>Código / tarea</th><th>Plantilla</th><th>Estado</th><th>Enviado</th><th>Cierre</th><th>Cerrado por</th><th>Asignación</th>
+            <th>Código / tarea</th><th>Plantilla</th><th data-oculta>Proyecto</th><th>Estado</th><th>Enviado</th><th>Cierre</th><th>Cerrado por</th><th>Asignación</th>
           </tr></thead>
-          <tbody id="filas"><tr><td colspan="8" class="muted">Cargando…</td></tr></tbody>
+          <tbody id="filas"><tr><td colspan="9" class="muted">Cargando…</td></tr></tbody>
         </table>
       </div>
       <div class="barra-accion oculto" id="barra">
@@ -61,7 +62,7 @@ export async function render(contenedor, ctx) {
       texto: $("#fTexto").value, estado: $("#fEstado").value, plantilla: $("#fPlantilla").value,
       desde: $("#fDesde").value, hasta: $("#fHasta").value,
     });
-    $("#filas").innerHTML = '<tr><td colspan="8" class="muted">Buscando…</td></tr>';
+    $("#filas").innerHTML = '<tr><td colspan="9" class="muted">Buscando…</td></tr>';
     // Si se busca un código o tarea puntual, no se limita por fechas.
     const conTexto = filtros.texto.trim() !== "";
     const forms = await buscarFormularios({
@@ -97,13 +98,14 @@ export async function render(contenedor, ctx) {
         <td>${revisable ? `<input type="checkbox" ${sel ? "checked" : ""} title="Seleccionar para revisión de auditoría">` : ""}</td>
         <td><span class="codigo">${esc(f.codigo)}</span><div class="muted codigo">${esc(f.tarea ?? "")}</div></td>
         <td>${esc(plantillaCorta(f.plantilla))}${tipo && tipo !== "principal" ? ` <span class="chip">${tipo === "re" ? "RE" : "corrección"}</span>` : ""}</td>
+        <td class="muted">${esc(f.proyecto ?? "")}</td>
         <td>${badgeSytex(f.estadoSytex)}</td>
-        <td>${formatearFechaHora(f.enviadoEl)}</td>
-        <td>${cierre ? formatearFechaHora(cierre) : "—"}</td>
+        <td data-orden="${f.enviadoEl ?? ""}">${formatearFechaHora(f.enviadoEl)}</td>
+        <td data-orden="${cierre ?? ""}">${cierre ? formatearFechaHora(cierre) : "—"}</td>
         <td class="muted">${esc(f.revisadoPor || f.aprobadoPor || "—")}</td>
         <td>${asig}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="8" class="muted">No hay formularios con estos filtros.</td></tr>`;
+    }).join("") || `<tr><td colspan="9" class="muted">No hay formularios con estos filtros.</td></tr>`;
     $("#nSel").textContent = seleccion.size;
     $("#barra").classList.toggle("oculto", seleccion.size === 0);
   };
@@ -148,5 +150,6 @@ export async function render(contenedor, ctx) {
     }
   });
 
+  mejorarTabla($("#filas").closest("table"), { id: "formularios" });
   await buscar();
 }

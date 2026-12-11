@@ -1,7 +1,7 @@
 // Configuración (coordinación de Auditoría): tiempos por plantilla, horarios
 // por país, pausas y Telegram. Ver 0005_configuracion.sql.
 import {
-  actualizarSlaPlantilla, listarFormulariosCerradosDesde, obtenerAjustes, guardarAjustes,
+  actualizarSlaPlantilla, listarFormulariosCerradosDesde, obtenerAjustes, guardarAjustes, guardarPrioridadReparto,
   listarHorarios, guardarHorario, listarTelegramChats, guardarTelegramChat,
 } from "../api.js";
 import { esc, textoError, avisar, haceDiasISO, formatearFechaHora, aMs } from "../util.js";
@@ -307,7 +307,7 @@ async function pintarReparto(contenedor) {
     <div class="card">
       <h3 style="margin-bottom:6px">Sugerencia de reparto</h3>
       <p class="muted" style="margin-bottom:12px">
-        En Asignar, «✨ Sugerir reparto» toma lo más antiguo de la bandeja del bloque y llena la cola de cada auditor disponible
+        En Asignar, «✨ Sugerir reparto» toma de la bandeja del bloque lo prioritario y lo más antiguo y llena la cola de cada auditor disponible
         hasta esta cantidad de minutos de trabajo (o lo que le quede de jornada, si es menos), nivelando la carga. Disponible =
         activo, dentro de su horario y no en almuerzo, y libre o trabajando en ese mismo bloque. El coordinador revisa la
         sugerencia y confirma con «Asignar»: nada se asigna solo.
@@ -319,7 +319,29 @@ async function pintarReparto(contenedor) {
       </div>
       <p class="muted">Con 60 min, un auditor recibe unas 4 instalaciones (15 min) o 6 TV-Box (10 min). Una cola corta limita lo que
       habría que reasignar si alguien se desconecta; una larga obliga a asignar menos seguido.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:6px">Prioridad al asignar</h3>
+      <p class="muted" style="margin-bottom:12px">
+        Los formularios cuyo <strong>Proyecto</strong> contenga alguno de estos textos salen primero en la bandeja de Asignar,
+        en «Tomar los N primeros» y en «✨ Sugerir reparto»; después va lo más antiguo. Separa varios con comas.
+        Déjalo vacío para asignar solo por antigüedad.
+      </p>
+      <div class="form-fila">
+        <label class="campo" style="flex:1;min-width:240px"><span>Proyectos prioritarios</span>
+          <input type="text" id="prioridad" value="${esc(ajustes.prioridadProyectos ?? "")}" placeholder="Ej.: Sitoc"></label>
+        <button class="btn btn-primario" id="btnGuardarPrioridad">Guardar</button>
+      </div>
     </div>`;
+  contenedor.querySelector("#btnGuardarPrioridad").addEventListener("click", async () => {
+    const texto = contenedor.querySelector("#prioridad").value;
+    try {
+      await guardarPrioridadReparto(texto);
+      avisar(texto.trim() ? `Se asignará primero: ${texto.trim()}.` : "Sin prioridad por proyecto: se asigna por antigüedad.", "ok");
+    } catch (err) {
+      avisar(textoError(err));
+    }
+  });
   contenedor.querySelector("#btnGuardarCola").addEventListener("click", async () => {
     const valor = Number(contenedor.querySelector("#colaObjetivo").value);
     if (!Number.isInteger(valor) || valor < 10 || valor > 480) return avisar("La cola objetivo debe estar entre 10 y 480 minutos.");

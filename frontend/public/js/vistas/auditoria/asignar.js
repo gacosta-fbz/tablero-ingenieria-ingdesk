@@ -10,7 +10,9 @@ import {
 import { minutosEntre } from "../../domain/auditoria.js";
 import {
   CRITERIOS, repartir, sugerirReparto, estadoJornada, bloqueEnCurso, disponibleParaBloque,
+  clavesPrioridad, esPrioritario, ordenarParaAsignar,
 } from "../../domain/reparto.js";
+import { mejorarTabla } from "../../tablas.js";
 import { estadoPausas, pausasPendientesMin } from "../../domain/pausas.js";
 import { plantillaCorta, reporTarea, ETIQUETA_BLOQUE } from "./contexto.js";
 
@@ -48,7 +50,11 @@ export async function render(contenedor, ctx) {
     .filter((n) => n.tipo === "ausencia" || n.tipo === "bloqueo")
     .map((n) => [n.colaboradorId, n.tipo === "ausencia" ? "ausente" : "bloqueado"]));
   const re = reporTarea(enviados, ctx); // RE todavía en "Enviado", por tarea
-  const libres = enviados.filter((f) => ctx.tipoPlantilla(f.plantilla) === "principal" && !asignados.has(f.codigo));
+  // Siempre en orden de asignación: proyectos prioritarios (p. ej. Sitoc) primero y luego lo más antiguo.
+  const claves = clavesPrioridad(ajustes.prioridadProyectos ?? "Sitoc");
+  const libres = ordenarParaAsignar(
+    enviados.filter((f) => ctx.tipoPlantilla(f.plantilla) === "principal" && !asignados.has(f.codigo)), claves);
+  const prioritario = (f) => esPrioritario(f, claves);
   const seleccion = new Set();
   const ahora = Date.now();
   const objetivo = ajustes.colaObjetivoMin ?? 60;
@@ -93,7 +99,7 @@ export async function render(contenedor, ctx) {
         <div class="acciones-fila" style="margin-bottom:10px">
           <span class="muted">Tomar los</span>
           <input id="lote" type="number" min="1" value="15" style="width:70px">
-          <span class="muted">más antiguos</span>
+          <span class="muted" title="Primero los proyectos prioritarios (${esc(ajustes.prioridadProyectos || "ninguno")}) y luego los más antiguos">primeros ${claves.length ? `(${esc(ajustes.prioridadProyectos)} primero, luego los más antiguos)` : "(los más antiguos)"}</span>
           <button class="btn btn-sm" id="btnLote">Seleccionar</button>
           <button class="btn btn-sm" id="btnLimpiar">Quitar selección</button>
           <button class="btn btn-sm btn-primario" id="btnSugerir" title="Llena la cola de los auditores disponibles hasta ${objetivo} min con lo más antiguo">✨ Sugerir reparto</button>
@@ -103,7 +109,7 @@ export async function render(contenedor, ctx) {
           <table>
             <thead><tr>
               <th style="width:28px"><input type="checkbox" id="selTodos" title="Seleccionar los visibles"></th>
-              <th>Código / tarea</th><th>Plantilla</th><th>Proyecto</th><th>Enviado</th><th>SLA</th><th>RE</th>
+              <th>Código / tarea</th><th>Plantilla</th><th>Proyecto</th><th>Enviado</th><th>Antigüedad</th><th>SLA</th><th>RE</th>
             </tr></thead>
             <tbody id="filas"></tbody>
           </table>
@@ -221,21 +227,23 @@ export async function render(contenedor, ctx) {
 
   const pintarFilas = () => {
     const lista = visibles();
-    $("#conteoVisible").textContent = `${lista.length} sin asignar en este filtro`;
+    const nPrio = lista.filter(prioritario).length;
+    $("#conteoVisible").textContent = `${lista.length} sin asignar en este filtro${nPrio ? ` · ${nPrio} prioritarios` : ""}`;
     $("#filas").innerHTML = lista.map((f) => {
       const sel = seleccion.has(f.codigo);
       const dias = Math.floor(minutosEntre(f.enviadoEl, ahora) / 1440);
       const reTarea = f.tarea ? re.get(f.tarea) : null;
       return `<tr class="${sel ? "fila-sel" : ""}" data-codigo="${esc(f.codigo)}">
         <td><input type="checkbox" ${sel ? "checked" : ""}></td>
-        <td><span class="codigo">${esc(f.codigo)}</span><div class="muted codigo">${esc(f.tarea ?? "sin tarea")}</div></td>
+        <td><span class="codigo">${esc(f.codigo)}</span>${prioritario(f) ? ' <span class="chip chip-prioridad" title="Proyecto prioritario: se asigna primero">★ Prioridad</span>' : ""}<div class="muted codigo">${esc(f.tarea ?? "sin tarea")}</div></td>
         <td>${esc(plantillaCorta(f.plantilla))}</td>
         <td class="muted">${esc(f.proyecto ?? "")}</td>
-        <td>${formatearFechaHora(f.enviadoEl)}${dias >= 1 ? `<div class="etiqueta-estado ${dias >= 2 ? "alerta" : "espera"}">hace ${dias} d</div>` : ""}</td>
-        <td>${ctx.sla(f.plantilla) ? `${ctx.sla(f.plantilla)} min` : "—"}</td>
+        <td data-orden="${f.enviadoEl ?? ""}" class="nowrap">${formatearFechaHora(f.enviadoEl)}</td>
+        <td data-orden="${dias}">${dias >= 1 ? `<span class="etiqueta-estado ${dias >= 2 ? "alerta" : "espera"}">${dias} d</span>` : '<span class="muted">hoy</span>'}</td>
+        <td data-orden="${ctx.sla(f.plantilla) ?? ""}">${ctx.sla(f.plantilla) ? `${ctx.sla(f.plantilla)} min` : "—"}</td>
         <td>${reTarea ? `<span class="chip" title="${esc(reTarea.codigo)}">RE pendiente</span>` : ""}</td>
       </tr>`;
-    }).join("") || `<tr><td colspan="7" class="muted">No hay formularios sin asignar en este filtro.</td></tr>`;
+    }).join("") || `<tr><td colspan="8" class="muted">No hay formularios sin asignar en este filtro.</td></tr>`;
     $("#selTodos").checked = lista.length > 0 && lista.every((f) => seleccion.has(f.codigo));
     pintarResumen();
   };
@@ -459,4 +467,5 @@ export async function render(contenedor, ctx) {
   });
 
   pintarTodo();
+  mejorarTabla($("#filas").closest("table"), { id: "asignar" });
 }

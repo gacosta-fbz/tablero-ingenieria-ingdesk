@@ -379,13 +379,15 @@ export async function listarPaquetes(ids) {
 }
 
 export async function listarAlertas({ incluirResueltasDesdeISO = null } = {}) {
-  let q = supabase.from("alertas").select("*");
-  q = incluirResueltasDesdeISO
-    ? q.or(`estado.eq.abierta,resuelta_en.gte.${incluirResueltasDesdeISO}`)
-    : q.eq("estado", "abierta");
-  const { data, error } = await q.order("creada_en", { ascending: false }).limit(500);
-  if (error) throw new Error(error.message);
-  return (data || []).map(alertaDesdeFila);
+  // Todas las abiertas (por páginas: pueden ser más de mil tras una importación grande).
+  const filas = await todasLasFilas((d, h) => {
+    let q = supabase.from("alertas").select("*");
+    q = incluirResueltasDesdeISO
+      ? q.or(`estado.eq.abierta,resuelta_en.gte.${incluirResueltasDesdeISO}`)
+      : q.eq("estado", "abierta");
+    return q.order("creada_en", { ascending: false }).order("id").range(d, h);
+  });
+  return filas.map(alertaDesdeFila);
 }
 
 /** Avisa cuando cambian las asignaciones (Realtime). Devuelve la función para dejar de escuchar. */
@@ -396,6 +398,10 @@ export function suscribirseAAsignaciones(nombre, callback) {
     .subscribe();
   return () => supabase.removeChannel(canal);
 }
+
+/** Marca varias alertas como resueltas de una vez (salta las de "no auditable"). Devuelve cuántas. */
+export const resolverAlertas = ({ ids, resolucion = null }) =>
+  invocarRpc("resolver_alertas", { p_ids: ids, p_resolucion: resolucion });
 
 export const asignarFormularios = ({ reparto, tipo = "auditoria", nota = null }) =>
   invocarRpc("asignar_formularios", { p_reparto: reparto, p_tipo: tipo, p_nota: nota });
@@ -566,12 +572,17 @@ export async function obtenerAjustes() {
   return {
     pausaActivaMin: data?.pausa_activa_min ?? 15,
     colaObjetivoMin: data?.cola_objetivo_min ?? 60,
+    prioridadProyectos: data?.prioridad_proyectos ?? "Sitoc",
     telegramGrupoId: data?.telegram_grupo_id ?? "",
     telegramTemas: data?.telegram_temas ?? {},
     actualizadoEn: data?.actualizado_en ?? null,
     actualizadoPor: data?.actualizado_por ?? null,
   };
 }
+
+/** Textos (separados por coma) que marcan un proyecto como prioritario al asignar. */
+export const guardarPrioridadReparto = (texto) =>
+  invocarRpc("guardar_prioridad_reparto", { p_prioridad_proyectos: texto ?? "" });
 
 export async function guardarAjustes({ pausaActivaMin, telegramGrupoId, telegramTemas, colaObjetivoMin }) {
   await invocarRpc("guardar_ajustes", {

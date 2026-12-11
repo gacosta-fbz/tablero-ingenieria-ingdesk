@@ -116,3 +116,29 @@ export function sugerirReparto(formularios, auditores, objetivoMin) {
     codigos: usados,
   };
 }
+
+/**
+ * Textos de prioridad ("Sitoc, Otra") → lista en minúsculas sin vacíos.
+ * @param {string} texto
+ */
+export function clavesPrioridad(texto) {
+  return String(texto ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+}
+
+/** ¿El formulario es de un proyecto prioritario? (su Proyecto contiene alguna de las claves). */
+export function esPrioritario(formulario, claves) {
+  const proyecto = String(formulario?.proyecto ?? "").toLowerCase();
+  return claves.length > 0 && claves.some((c) => proyecto.includes(c));
+}
+
+/**
+ * Orden para asignar: primero los prioritarios (p. ej. Sitoc) y, dentro de
+ * cada grupo, del más antiguo al más reciente según `enviadoEl`.
+ * No modifica la lista recibida.
+ */
+export function ordenarParaAsignar(lista, claves) {
+  return lista
+    .map((f, i) => ({ f, i, p: esPrioritario(f, claves) ? 0 : 1 }))
+    .sort((a, b) => a.p - b.p || (a.f.enviadoEl ?? 0) - (b.f.enviadoEl ?? 0) || a.i - b.i)
+    .map((x) => x.f);
+}

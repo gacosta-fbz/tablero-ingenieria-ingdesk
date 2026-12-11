@@ -94,9 +94,6 @@ Deno.serve(async (req: Request) => {
       if (familiaAuditoria && !FAMILIAS.includes(familiaAuditoria)) {
         return json({ error: "Familia de auditoría inválida." }, 400);
       }
-      if (permisos?.auditor && !familiaAuditoria) {
-        return json({ error: "Un auditor necesita una familia (Instalaciones o Mantenimientos)." }, 400);
-      }
 
       // Crea la cuenta Y envía el correo de invitación en un solo paso.
       // La persona entra al enlace del correo y el frontend le muestra un
@@ -131,9 +128,6 @@ Deno.serve(async (req: Request) => {
       if (!uid || !nombre || !pais || !ciudadProvincia) return json({ error: "Faltan datos." }, 400);
       if (familiaAuditoria && !FAMILIAS.includes(familiaAuditoria)) {
         return json({ error: "Familia de auditoría inválida." }, 400);
-      }
-      if (permisos?.auditor && !familiaAuditoria) {
-        return json({ error: "Un auditor necesita una familia (Instalaciones o Mantenimientos)." }, 400);
       }
       const nuevos = filaPermisos(permisos);
       // Evita que alguien se quite a sí mismo el acceso de coordinador por error.
