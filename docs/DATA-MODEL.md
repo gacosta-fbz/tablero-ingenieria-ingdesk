@@ -419,3 +419,12 @@ pausas registradas (activa, por falla, espera de ayuda de ese formulario), fuera
 la hora de regreso que dio) y mientras el auditor atiende una revisión (de `iniciado_en` a
 `respondido_en`, columna nueva de 0015). Lo calcula el navegador (`tramosSinReloj`, `atrasoNeto`), que
 además devuelve los minutos por motivo.
+
+## Presencia en línea (0016 + js/presencia.js)
+
+- "Conectado ahora" viaja por Supabase Realtime Presence (canal `presencia-equipo`, clave = uid) y no se
+  guarda. Cada navegador publica `{uid, nombre, visible}`; con la pestaña oculta se ve "en segundo plano".
+- Respaldo: `colaboradores.ultima_actividad`, que el tablero marca con `marcar_actividad()` cada 2 min
+  mientras está visible (como mucho una escritura por minuto). Sirve para "visto hace 2 h".
+- Se muestra a cualquier hora, dentro o fuera del horario. "Sugerir reparto" solo incluye a quien está
+  conectado; a mano se puede asignar a cualquiera.

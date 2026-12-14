@@ -17,6 +17,7 @@ import { mejorarTabla } from "../../tablas.js";
 import { estadoPausas, pausasPendientesMin } from "../../domain/pausas.js";
 import { plantillaCorta, reporTarea, ETIQUETA_BLOQUE, opcionesPlantillas } from "./contexto.js";
 import { crearSelectorMultiple } from "../../selectorMultiple.js";
+import { htmlPresencia, conexionDe } from "../../presencia.js";
 
 let bloqueActual = "Instalaciones";
 let criterio = "nivelar";
@@ -133,7 +134,7 @@ export async function render(contenedor, ctx) {
           <button class="btn btn-sm" id="btnLote">Seleccionar</button>
           <button class="btn btn-sm" id="btnLimpiar">Quitar selección</button>
           <button class="btn btn-sm btn-primario oculto" id="btnOriginal" title="Cada corrección seleccionada (o todas las visibles si no hay selección) va a quien auditó su formulario principal">↩ A su auditor original</button>
-          <button class="btn btn-sm btn-primario" id="btnSugerir" title="Llena la cola de los auditores disponibles hasta ${objetivo} min con lo más antiguo">✨ Sugerir reparto</button>
+          <button class="btn btn-sm btn-primario" id="btnSugerir" title="Llena la cola de los auditores disponibles y conectados hasta ${objetivo} min con lo más antiguo">✨ Sugerir reparto</button>
           <span class="muted" id="conteoVisible"></span>
           <label class="muted" style="display:flex;gap:6px;align-items:center;margin-left:auto">Mostrar
             <select id="mostrar">${[25, 50, 100, 200, 500, 0].map((n) => `<option value="${n}" ${n === mostrar ? "selected" : ""}>${n || "Todos"}</option>`).join("")}</select></label>
@@ -208,7 +209,7 @@ export async function render(contenedor, ctx) {
         const c = s.carga;
         const pct = Math.min(100, Math.round((c.minutosPendientes / maxMin) * 100));
         return `<tr data-uid="${esc(a.uid)}">
-          <td>${esc(a.nombre)}<div>${chipJornada(s.jornada, true)}${chipsPausa(s.pausas)}${s.bloque ? ` <span class="muted">· ${esc(BLOQUE_CORTO[s.bloque])}</span>` : ""}</div>
+          <td>${htmlPresencia(a.uid)} ${esc(a.nombre)}<div>${chipJornada(s.jornada, true)}${chipsPausa(s.pausas)}${s.bloque ? ` <span class="muted">· ${esc(BLOQUE_CORTO[s.bloque])}</span>` : ""}</div>
             ${s.pausas.falla ? `<div class="muted" style="font-size:11px">${esc(s.pausas.falla.motivo ?? "")}</div>` : ""}
             ${ctx.esCoordinador ? (s.pausas.falla
               ? '<button class="btn btn-sm" data-falla="terminar" style="margin-top:4px">▶ Reanudar</button>'
@@ -227,7 +228,8 @@ export async function render(contenedor, ctx) {
       const s = situacion.get(a.uid);
       const estado = ETIQUETA_JORNADA[s.jornada.estado]?.[0] ?? "";
       const otro = s.bloque && s.bloque !== bloqueActual ? ` · en ${BLOQUE_CORTO[s.bloque]}` : "";
-      return `<option value="${esc(a.uid)}">${esc(a.nombre)} — ${s.carga.pendientes} pend. · ${estado}${otro}</option>`;
+      const conectado = conexionDe(a.uid).conectado ? "🟢 " : "";
+      return `<option value="${esc(a.uid)}">${conectado}${esc(a.nombre)} — ${s.carga.pendientes} pend. · ${estado}${otro}</option>`;
     }).join("");
 
   // --- Bandeja ---
@@ -459,7 +461,13 @@ export async function render(contenedor, ctx) {
 
   // --- Sugerir reparto ---
   $("#btnSugerir").addEventListener("click", () => {
-    const disponibles = auditoresOrdenados().filter((a) => disponible(a.uid));
+    const enHorario = auditoresOrdenados().filter((a) => disponible(a.uid));
+    // Solo a quien tiene el tablero abierto: lo que se le asigne a alguien desconectado se queda esperando.
+    const disponibles = enHorario.filter((a) => conexionDe(a.uid).conectado);
+    const sinConexion = enHorario.filter((a) => !conexionDe(a.uid).conectado);
+    if (disponibles.length === 0 && sinConexion.length) {
+      return avisar(`Los auditores disponibles (${sinConexion.map((a) => a.nombre).join(", ")}) no están conectados al tablero. Si igual quieres asignarles, márcalos en "Repartir entre varios".`);
+    }
     if (disponibles.length === 0) {
       return avisar(`No hay auditores disponibles para ${ETIQUETA_BLOQUE[bloqueActual].toLowerCase()}: todos están fuera de horario, en almuerzo o trabajando en el otro bloque. Puedes marcarlos a mano en "Repartir entre varios".`);
     }
@@ -487,7 +495,8 @@ export async function render(contenedor, ctx) {
     $("#criterio").value = criterio;
     ponerModo("varios");
     pintarFilas();
-    avisar(`Sugerencia: ${sug.codigos.length} formulario(s) para ${selAud.size} auditor(es), hasta ${objetivo} min de cola cada uno. Revisa y pulsa «Asignar».`, "ok");
+    avisar(`Sugerencia: ${sug.codigos.length} formulario(s) para ${selAud.size} auditor(es) conectado(s), hasta ${objetivo} min de cola cada uno. Revisa y pulsa «Asignar».`
+      + (sinConexion.length ? ` Sin conexión, no incluidos: ${sinConexion.map((a) => a.nombre).join(", ")}.` : ""), "ok");
   });
 
   // --- Asignar ---

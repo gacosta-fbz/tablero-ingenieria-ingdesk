@@ -4,6 +4,7 @@ import {
 } from "../api.js";
 import { mostrarMensaje, ocultarMensaje, textoError, esc, pedirDatos, confirmar, avisar } from "../util.js";
 import { mejorarTabla } from "../tablas.js";
+import { htmlPresencia, conexionDe } from "../presencia.js";
 
 const ETIQUETAS_PERMISOS = [
   ["coordinadorAuditoria", "Coordinador de Auditoría"],
@@ -37,7 +38,7 @@ export async function render(contenedor, yo) {
     <div class="card">
       <div class="cabecera-card"><h3>Equipo</h3><div class="acciones-fila"></div></div>
       <div class="tabla-alta"><table>
-        <thead><tr><th>Nombre</th><th>Correo</th><th>País / Ciudad</th><th>Permisos</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Correo</th><th>País / Ciudad</th><th>Permisos</th><th>Estado</th><th>Conexión</th><th></th></tr></thead>
         <tbody id="tablaColaboradores"></tbody>
       </table></div>
     </div>
@@ -96,6 +97,7 @@ async function cargarTabla(contenedor, yo) {
           <td>${esc(c.pais)} · ${esc(c.ciudadProvincia)}</td>
           <td>${permisos}</td>
           <td>${c.activo ? "Activo" : '<span class="aviso">Inactivo</span>'}</td>
+          <td data-orden="${conexionDe(c.uid).conectado ? 0 : 1}">${htmlPresencia(c.uid, { conTexto: true })}</td>
           <td style="width:1%"><div class="acciones-fila" style="flex-wrap:nowrap">
             <button class="btn btn-sm" data-accion="editar">Editar</button>
             <button class="btn btn-sm" data-accion="invitar" title="Reenviar el correo de acceso">Reenviar acceso</button>

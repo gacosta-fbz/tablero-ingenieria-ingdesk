@@ -240,6 +240,22 @@ export async function sembrar(db, comoRol) {
     [bloqueoFelipe, hace(52 * 60e3), hace(41 * 60e3), hace(45 * 60e3)]);
   await db.query("update novedad_mensajes set creado_en = $2 where novedad_id = $1", [bloqueoFelipe, hace(45 * 60e3)]);
 
+  // --- Presencia ---
+  // Sin Realtime real, la conexión sale de la última actividad. Para que se vea
+  // variada, en este entorno cada marca de actividad mantiene "conectados" a
+  // Laura, Andrés y Beatriz; Felipe se fue hace 25 min, Camilo hace 3 h y
+  // Martina nunca ha entrado.
+  await db.query(`create or replace function public.marcar_actividad()
+    returns void language plpgsql security definer set search_path = public as $f$
+    begin
+      update colaboradores set ultima_actividad = now()
+       where id = auth.uid() or correo in ('laura@demo.co', 'andres@demo.co', 'beatriz@demo.co');
+    end; $f$`);
+  await db.query("update colaboradores set ultima_actividad = now() where correo in ('laura@demo.co', 'andres@demo.co', 'beatriz@demo.co')");
+  await db.query("update colaboradores set ultima_actividad = $1 where correo = 'felipe@demo.co'", [hace(25 * 60e3)]);
+  await db.query("update colaboradores set ultima_actividad = $1 where correo = 'camilo@demo.co'", [hace(3 * 3600e3)]);
+  await db.query("update colaboradores set ultima_actividad = $1 where correo in ('gabriel@demo.co', 'carlos@demo.co', 'diana@demo.co', 'elena@demo.co')", [hace(50 * 60e3)]);
+
   // --- Interventoría ---
   const etapa = (proyecto) => ({
     asignar: (t, i, claves) => paso(t, "laura", "asignar_responsables_etapa", { p_proyecto_id: proyecto, p_indice: i, p_colaboradores: claves.map((c) => id[c]) }),

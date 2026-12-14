@@ -74,6 +74,7 @@ function colaboradorDesdeFila(fila) {
     pais: fila.pais,
     ciudadProvincia: fila.ciudad_provincia,
     activo: fila.activo,
+    ultimaActividadMs: aMs(fila.ultima_actividad),
     familiaAuditoria: fila.familia_auditoria,
     correoSytex: fila.correo_sytex ?? null,
     permisos: {
@@ -800,4 +801,13 @@ export function suscribirseAPausas(nombre, callback) {
     .on("postgres_changes", { event: "*", schema: "public", table: "pausas" }, () => callback())
     .subscribe();
   return () => supabase.removeChannel(canal);
+}
+
+// --- Presencia en línea (0016_presencia.sql) ---
+export const marcarActividad = () => invocarRpc("marcar_actividad", {});
+/** Última actividad de cada colaborador: Map uid → ms. */
+export async function listarUltimaActividad() {
+  const { data, error } = await supabase.from("colaboradores").select("id, ultima_actividad");
+  if (error) throw new Error(error.message);
+  return new Map((data || []).map((f) => [f.id, aMs(f.ultima_actividad)]));
 }

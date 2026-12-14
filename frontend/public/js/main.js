@@ -2,6 +2,7 @@ import { supabase } from "./supabaseClient.js";
 import { obtenerColaborador } from "./api.js";
 import { mostrarMensaje, ocultarMensaje, textoError, esc, avisar } from "./util.js";
 import { montarMenuPreferencias } from "./preferencias.js";
+import { iniciarPresencia, detenerPresencia } from "./presencia.js";
 import { activarAltoPantalla } from "./altoPantalla.js";
 import * as vistaColaboradores from "./vistas/colaboradores.js";
 import * as vistaAuditoriaCoordinador from "./vistas/auditoriaCoordinador.js";
@@ -89,6 +90,7 @@ async function mostrarSesion(usuario) {
   if (!usuario) {
     uidPintado = null;
     clearInterval(temporizador);
+    detenerPresencia();
     loginPantalla.classList.remove("oculto");
     definirContrasenaPantalla.classList.add("oculto");
     appPantalla.classList.add("oculto");
@@ -126,6 +128,7 @@ async function mostrarSesion(usuario) {
   pintarNav(colaborador);
   firmaPerfil = firmar(colaborador);
   iniciarVigilancia();
+  iniciarPresencia({ ...colaborador, uid: colaborador.uid ?? usuario.id });
 }
 
 // --- Revisión de la sesión en segundo plano -------------------------------
@@ -155,6 +158,7 @@ document.addEventListener("visibilitychange", () => {
 
 async function cerrarPorSeguridad(texto) {
   clearInterval(temporizador);
+  detenerPresencia();
   await supabase.auth.signOut().catch(() => {});
   const mensajeLogin = document.getElementById("loginMensaje");
   mostrarMensaje(mensajeLogin, texto, "error");
