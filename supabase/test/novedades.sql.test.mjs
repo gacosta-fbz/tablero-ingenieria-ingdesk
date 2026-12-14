@@ -63,7 +63,7 @@ test("conversación: el colaborador actualiza; la coordinación responde y la po
 });
 
 test("atender y cerrar", async () => {
-  const id = await rpc(auditor, "crear_novedad", { p_tipo: "ayuda", p_detalle: "duda" });
+  const id = await rpc(auditor, "crear_novedad", { p_tipo: "ayuda", p_detalle: "duda", p_codigo: "FO-66" });
   await assert.rejects(rpc(auditor, "atender_novedad", { p_novedad: id }), /propia/);
   await rpc(coord, "atender_novedad", { p_novedad: id });
   assert.equal((await pool.query("select estado from novedades where id = $1", [id])).rows[0].estado, "en_atencion");
@@ -100,4 +100,18 @@ test("ayuda entre todos (0010): los compañeros la ven y responden; lo demás si
   await pool.query("update colaboradores set activo = false where id = $1", [otro]);
   assert.equal((await ver(otro, "select id from novedades")).length, 0, "inactivo no ve nada");
   await pool.query("update colaboradores set activo = true where id = $1", [otro]);
+});
+
+test("tipos de novedad editables: solo coordinación; nuevos sirven, desactivados no", async () => {
+  await assert.rejects(rpc(auditor, "guardar_categoria_novedad", { p_id: null, p_categoria: "Calidad", p_subcategoria: "X" }), /coordinador/);
+  const id = await rpc(coord, "guardar_categoria_novedad", { p_id: null, p_categoria: "Calidad de servicio", p_subcategoria: "Potencia óptica fuera de rango", p_descripcion: "Lectura fuera de −8 a −27 dBm" });
+  const fila = (await pool.query("select * from categorias_novedad where id = $1", [id])).rows[0];
+  assert.equal(fila.categoria, "calidad_de_servicio");
+  await assert.rejects(rpc(coord, "guardar_categoria_novedad", { p_id: null, p_categoria: "Calidad de servicio", p_subcategoria: "Potencia óptica fuera de rango" }), /Ya existe/);
+  const n = await rpc(auditor, "crear_novedad", { p_tipo: "novedad", p_detalle: "−30 dBm", p_codigo: "FO-90", p_categoria: "calidad_de_servicio", p_subcategoria: "Potencia óptica fuera de rango" });
+  assert.ok(n);
+  await rpc(coord, "guardar_categoria_novedad", { p_id: id, p_categoria: "Calidad de servicio", p_subcategoria: "Potencia óptica fuera de rango", p_descripcion: null, p_activo: false });
+  await assert.rejects(rpc(auditor, "crear_novedad", { p_tipo: "novedad", p_detalle: "x", p_codigo: "FO-91", p_categoria: "calidad_de_servicio", p_subcategoria: "Potencia óptica fuera de rango" }), /de la lista/);
+  // La lista base sigue ahí
+  assert.equal((await pool.query("select count(*)::int c from categorias_novedad where categoria in ('sst','proceso_constructivo')")).rows[0].c, 10);
 });

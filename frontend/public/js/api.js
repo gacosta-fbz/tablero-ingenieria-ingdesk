@@ -696,6 +696,22 @@ export async function listarNovedades({ colaboradorId = null, cerradasDesdeISO =
   return lista;
 }
 
+// --- Tipos de novedad (editables en Configuración) ---
+export async function listarCategoriasNovedad({ incluirInactivas = false } = {}) {
+  let q = supabase.from("categorias_novedad").select("*");
+  if (!incluirInactivas) q = q.eq("activo", true);
+  const { data, error } = await q.order("categoria_texto").order("orden").order("subcategoria");
+  if (error) throw new Error(error.message);
+  return (data || []).map((f) => ({
+    id: f.id, categoria: f.categoria, categoriaTexto: f.categoria_texto, subcategoria: f.subcategoria,
+    descripcion: f.descripcion, activo: f.activo, orden: f.orden,
+  }));
+}
+export const guardarCategoriaNovedad = ({ id = null, categoria, subcategoria, descripcion = null, activo = true, orden = null }) =>
+  invocarRpc("guardar_categoria_novedad", {
+    p_id: id, p_categoria: categoria, p_subcategoria: subcategoria, p_descripcion: descripcion, p_activo: activo, p_orden: orden,
+  });
+
 export const crearNovedad = ({ tipo, detalle, codigo = null, regresoEstimadoISO = null, categoria = null, subcategoria = null, enlace = null }) =>
   invocarRpc("crear_novedad", {
     p_tipo: tipo, p_detalle: detalle, p_codigo: codigo || null, p_regreso_estimado: regresoEstimadoISO,

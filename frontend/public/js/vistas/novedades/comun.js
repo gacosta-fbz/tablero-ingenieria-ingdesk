@@ -1,6 +1,6 @@
 // Piezas compartidas de las solicitudes (ayuda, bloqueo, ausencia): el
 // diálogo para crearlas, la conversación y las etiquetas.
-import { crearNovedad } from "../../api.js";
+import { crearNovedad, listarCategoriasNovedad } from "../../api.js";
 import { esc, formatearFechaHora, formatearMinutos, pedirDatos, textoError, avisar } from "../../util.js";
 import { TIPOS_NOVEDAD, ESTADOS_NOVEDAD, CATEGORIAS_NOVEDAD, situacionNovedad } from "../../domain/novedades.js";
 
@@ -35,7 +35,7 @@ export function htmlSituacion(n, ahoraMs, { paraCoordinacion = false } = {}) {
   const hace = (m) => (m < 1 ? "hace un momento" : `hace ${formatearMinutos(m)}`);
   const partes = [hace(s.minutosAbierta)];
   if (n.tipo === "novedad" && n.categoria) {
-    partes.unshift(`<strong>${esc(CATEGORIAS_NOVEDAD[n.categoria]?.texto ?? n.categoria)}</strong>: ${esc(n.subcategoria ?? "")}`);
+    partes.unshift(`<strong>${esc(textoCategoria(n.categoria))}</strong>: ${esc(n.subcategoria ?? "")}`);
   }
   if (n.enlace && /^https?:\/\//i.test(n.enlace)) {
     partes.push(`<a href="${esc(n.enlace)}" target="_blank" rel="noopener noreferrer">Abrir enlace ↗</a>`);
@@ -81,10 +81,19 @@ export function horaDeHoyISO(hhmm) {
  * Diálogo para crear una solicitud. `codigos` = formularios pendientes del
  * colaborador para elegir (opcional). Devuelve true si la creó.
  */
+// Tipos de novedad (editables): se cargan una vez y se reutilizan.
+let categorias = null;
+export async function cargarCategorias(forzar = false) {
+  if (!categorias || forzar) categorias = await listarCategoriasNovedad({ incluirInactivas: true }).catch(() => categorias ?? []);
+  return categorias;
+}
+const textoCategoria = (clave) =>
+  categorias?.find((c) => c.categoria === clave)?.categoriaTexto ?? CATEGORIAS_NOVEDAD[clave]?.texto ?? clave;
+
 export async function abrirSolicitud(tipo, { codigos = [], codigo = null } = {}) {
   const t = TIPOS_NOVEDAD[tipo];
   const descripcion = {
-    ayuda: "Le llega al instante a todo el equipo y a la coordinación; cualquiera puede responder. Si indicas el formulario, su reloj se detiene hasta la primera respuesta.",
+    ayuda: "Le llega al instante a todo el equipo y a la coordinación; cualquiera puede responder. El reloj del formulario se detiene hasta la primera respuesta.",
     novedad: "Hallazgo en un formulario: proceso constructivo o SST. Le llega a la coordinación para gestionarlo.",
     bloqueo: "Algo que te impide trabajar (Sytex caído, conexión, equipo). Repórtalo apenas ocurra y actualízalo cada 30 minutos mientras siga.",
     ausencia: "Avisa antes de una ausencia prolongada (cita, diligencia, capacitación).",
@@ -94,8 +103,8 @@ export async function abrirSolicitud(tipo, { codigos = [], codigo = null } = {})
   if (tipo === "ayuda" || tipo === "novedad") {
     // Misma plantilla para ayuda y novedad: código (escrito, pegado o sugerido), enlace y descripción.
     campos.push({
-      nombre: "codigo", etiqueta: tipo === "novedad" ? "Código del formulario" : "Código del formulario (opcional si la duda es general)",
-      requerido: tipo === "novedad", valor: codigo ?? "", sugerencias, placeholder: "Pega o escribe FO-26-…",
+      nombre: "codigo", etiqueta: "Código del formulario",
+      requerido: true, valor: codigo ?? "", sugerencias, placeholder: "Pega o escribe FO-26-…",
       normalizar: normalizarCodigo,
       ayuda: sugerencias.length ? "Escribe o pega cualquier código; la flecha muestra tus asignados." : "",
     });
@@ -105,10 +114,11 @@ export async function abrirSolicitud(tipo, { codigos = [], codigo = null } = {})
     });
   }
   if (tipo === "novedad") {
+    const lista = (await cargarCategorias(true)).filter((c) => c.activo);
     campos.push({
       nombre: "clase", etiqueta: "Tipo de novedad", tipo: "select", requerido: true,
-      opciones: Object.entries(CATEGORIAS_NOVEDAD).flatMap(([cat, c]) =>
-        c.subcategorias.map((sub) => ({ valor: `${cat}|${sub}`, texto: `${cat === "sst" ? "SST" : "Proceso constructivo"} — ${sub}` }))),
+      opciones: lista.map((c) => ({ valor: `${c.categoria}|${c.subcategoria}`, texto: c.subcategoria, grupo: c.categoriaTexto, titulo: c.descripcion ?? "" })),
+      ayuda: "Pasa el mouse sobre una opción para ver su descripción. La lista se ajusta en Configuración → Novedades.",
     });
   }
   campos.push({
@@ -133,11 +143,12 @@ export async function abrirSolicitud(tipo, { codigos = [], codigo = null } = {})
       return false;
     }
   }
-  const [categoria, subcategoria] = tipo === "novedad" ? r.clase.split("|") : [null, null];
+  const [categoria, ...resto] = tipo === "novedad" ? r.clase.split("|") : [null];
+  const subcategoria = tipo === "novedad" ? resto.join("|") : null;
   try {
     await crearNovedad({ tipo, detalle: r.detalle, codigo: r.codigo || null, regresoEstimadoISO, categoria, subcategoria, enlace: r.enlace || null });
     avisar({
-      ayuda: r.codigo ? `Enviado al equipo y a la coordinación. El reloj de ${r.codigo} queda detenido hasta la primera respuesta.` : "Enviado al equipo y a la coordinación.",
+      ayuda: `Enviado al equipo y a la coordinación. El reloj de ${r.codigo} queda detenido hasta la primera respuesta.`,
       novedad: "Novedad reportada a la coordinación.",
       bloqueo: "Reporte enviado. Recuerda actualizarlo cada 30 minutos mientras siga.",
       ausencia: "Aviso enviado a la coordinación.",

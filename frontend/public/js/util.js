@@ -96,7 +96,13 @@ export function pedirDatos({ titulo, descripcion = "", textoAceptar = "Aceptar",
         const seleccionados = new Set([].concat(c.valor ?? []));
         control = `<select id="${id}" ${c.tipo === "multiselect" ? `multiple size="${Math.min(8, Math.max(3, c.opciones.length))}"` : ""}>
           ${c.tipo === "select" && !c.requerido ? '<option value="">—</option>' : ""}
-          ${c.opciones.map((o) => `<option value="${esc(o.valor)}" ${seleccionados.has(o.valor) ? "selected" : ""}>${esc(o.texto)}</option>`).join("")}
+          ${(() => {
+            // Opciones con `grupo` se agrupan (optgroup); `titulo` se ve al pasar el mouse.
+            const opcion = (o) => `<option value="${esc(o.valor)}" ${seleccionados.has(o.valor) ? "selected" : ""} ${o.titulo ? `title="${esc(o.titulo)}"` : ""}>${esc(o.texto)}</option>`;
+            if (!c.opciones.some((o) => o.grupo)) return c.opciones.map(opcion).join("");
+            const grupos = [...new Set(c.opciones.map((o) => o.grupo ?? ""))];
+            return grupos.map((g) => `<optgroup label="${esc(g)}">${c.opciones.filter((o) => (o.grupo ?? "") === g).map(opcion).join("")}</optgroup>`).join("");
+          })()}
         </select>`;
       } else {
         // `sugerencias`: lista para elegir, pero se puede escribir o pegar otro valor.

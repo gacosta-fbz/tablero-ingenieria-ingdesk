@@ -88,9 +88,8 @@ test("pedir ayuda sobre un formulario abre una pausa de ayuda que cierra la resp
   assert.equal((await pausa(p.id)).fin, null, "escribir uno mismo no la cierra");
   await rpc(coord, "comentar_novedad", { p_novedad: n, p_texto: "Sí sirve" });
   assert.ok((await pausa(p.id)).fin, "la respuesta la cierra");
-  // Sin código no hay pausa de ayuda
-  const n2 = await rpc(ana, "crear_novedad", { p_tipo: "ayuda", p_detalle: "duda general" });
-  assert.equal((await pool.query("select count(*)::int c from pausas where novedad_id = $1", [n2])).rows[0].c, 0);
+  // El código es obligatorio al pedir ayuda
+  await assert.rejects(rpc(ana, "crear_novedad", { p_tipo: "ayuda", p_detalle: "duda general" }), /código del formulario/);
   // Cerrar la solicitud también cierra la pausa
   const n3 = await rpc(ana, "crear_novedad", { p_tipo: "ayuda", p_detalle: "otra", p_codigo: "FO-10" });
   await rpc(ana, "cerrar_novedad", { p_novedad: n3 });
@@ -100,7 +99,7 @@ test("pedir ayuda sobre un formulario abre una pausa de ayuda que cierra la resp
 test("novedad de formulario: exige formulario, categoría y tipo", async () => {
   const base = { p_tipo: "novedad", p_detalle: "Reserva de cable fuera de norma", p_codigo: "FO-11" };
   await assert.rejects(rpc(ana, "crear_novedad", { ...base, p_codigo: null, p_categoria: "sst", p_subcategoria: "x" }), /formulario/);
-  await assert.rejects(rpc(ana, "crear_novedad", { ...base, p_categoria: "otra", p_subcategoria: "x" }), /proceso constructivo o de SST/);
+  await assert.rejects(rpc(ana, "crear_novedad", { ...base, p_categoria: "otra", p_subcategoria: "x" }), /tipo de novedad de la lista/);
   await assert.rejects(rpc(ana, "crear_novedad", { ...base, p_categoria: "sst" }), /tipo de novedad/);
   const id = await rpc(ana, "crear_novedad", { ...base, p_categoria: "proceso_constructivo", p_subcategoria: "Mala instalación / Reserva deficiente" });
   const [n] = (await pool.query("select * from novedades where id = $1", [id])).rows;

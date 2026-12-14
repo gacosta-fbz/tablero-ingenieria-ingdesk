@@ -3,8 +3,9 @@
 import {
   actualizarSlaPlantilla, listarFormulariosCerradosDesde, obtenerAjustes, guardarAjustes, guardarPrioridadReparto,
   listarHorarios, guardarHorario, listarTelegramChats, guardarTelegramChat,
+  listarCategoriasNovedad, guardarCategoriaNovedad,
 } from "../api.js";
-import { esc, textoError, avisar, haceDiasISO, formatearFechaHora, aMs } from "../util.js";
+import { esc, textoError, avisar, haceDiasISO, formatearFechaHora, aMs, pedirDatos } from "../util.js";
 import { tiemposRealesPorPlantilla } from "../domain/auditoria.js";
 import {
   DIAS_SEMANA, validarHorario, convertirHora, horarioEnZona, resumenHorario, diferenciaHoras, fechaEnZona,
@@ -35,6 +36,7 @@ export async function render(contenedor, yo) {
     { id: "horarios", texto: "Horarios por país", pintar: pintarHorarios },
     { id: "reparto", texto: "Reparto", pintar: pintarReparto },
     { id: "pausas", texto: "Pausas", pintar: pintarPausas },
+    { id: "novedades", texto: "Tipos de novedad", pintar: pintarTiposNovedad },
     { id: "telegram", texto: "Telegram", pintar: pintarTelegram },
   ];
   contenedor.innerHTML = `
@@ -487,4 +489,70 @@ async function pintarTelegram(contenedor, ctx) {
     $("#chatsCambiados").textContent = n ? `${n} cambio(s) sin guardar` : "";
     if (ok) avisar(`${ok} chat(s) guardado(s).`, "ok");
   });
+}
+
+// --- Tipos de novedad: lista editable (0014_catalogo_novedades.sql) ---
+async function pintarTiposNovedad(contenedor) {
+  const lista = await listarCategoriasNovedad({ incluirInactivas: true });
+  const categorias = [...new Set(lista.map((c) => c.categoriaTexto))];
+  contenedor.innerHTML = `
+    <div class="card">
+      <div class="cabecera-card">
+        <div>
+          <h3 style="margin-bottom:6px">Tipos de novedad</h3>
+          <p class="muted">Lo que el auditor elige al reportar una novedad. Puedes agregar tipos o categorías nuevas y escribir una
+          descripción que le ayude a elegir bien. Un tipo que ya no aplica se <strong>desactiva</strong> (no se borra, para no perder el histórico).</p>
+        </div>
+        <div class="acciones-fila"><button class="btn btn-primario" id="btnNuevoTipo">+ Nuevo tipo</button></div>
+      </div>
+      ${categorias.map((cat) => `
+        <h4 style="margin:14px 0 6px">${esc(cat)}</h4>
+        <div class="tabla-scroll"><table style="table-layout:fixed">
+          <colgroup><col style="width:30%"><col><col style="width:110px"><col style="width:210px"></colgroup>
+          <thead><tr><th>Tipo</th><th>Descripción</th><th>Estado</th><th data-sin-orden></th></tr></thead>
+          <tbody>${lista.filter((c) => c.categoriaTexto === cat).map((c) => `
+            <tr class="${c.activo ? "" : "muted"}">
+              <td>${esc(c.subcategoria)}</td>
+              <td class="muted">${esc(c.descripcion ?? "—")}</td>
+              <td>${c.activo ? '<span class="badge badge-activa">Activo</span>' : '<span class="badge badge-finalizada">Inactivo</span>'}</td>
+              <td><div class="acciones-fila">
+                <button class="btn btn-sm" data-editar="${esc(c.id)}">Editar</button>
+                <button class="btn btn-sm" data-alternar="${esc(c.id)}">${c.activo ? "Desactivar" : "Activar"}</button>
+              </div></td>
+            </tr>`).join("")}</tbody>
+        </table></div>`).join("") || '<p class="muted">Aún no hay tipos de novedad.</p>'}
+    </div>`;
+
+  const editar = async (actual) => {
+    const r = await pedirDatos({
+      titulo: actual ? "Editar tipo de novedad" : "Nuevo tipo de novedad",
+      descripcion: "Para crear una categoría nueva, escribe su nombre; si ya existe, el tipo se agrega a ella.",
+      textoAceptar: "Guardar",
+      campos: [
+        { nombre: "categoria", etiqueta: "Categoría", requerido: true, valor: actual?.categoriaTexto ?? categorias[0] ?? "", sugerencias: categorias },
+        { nombre: "subcategoria", etiqueta: "Tipo de novedad", requerido: true, valor: actual?.subcategoria ?? "" },
+        { nombre: "descripcion", etiqueta: "Descripción (qué cubre, ejemplos)", tipo: "textarea", valor: actual?.descripcion ?? "" },
+      ],
+    });
+    if (!r) return;
+    try {
+      await guardarCategoriaNovedad({ id: actual?.id ?? null, categoria: r.categoria, subcategoria: r.subcategoria,
+        descripcion: r.descripcion || null, activo: actual?.activo ?? true, orden: actual?.orden ?? null });
+      avisar("Tipo de novedad guardado.", "ok");
+      pintarTiposNovedad(contenedor);
+    } catch (err) {
+      avisar(textoError(err));
+    }
+  };
+  contenedor.querySelector("#btnNuevoTipo").addEventListener("click", () => editar(null));
+  contenedor.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => editar(lista.find((c) => c.id === b.dataset.editar))));
+  contenedor.querySelectorAll("[data-alternar]").forEach((b) => b.addEventListener("click", async () => {
+    const c = lista.find((x) => x.id === b.dataset.alternar);
+    try {
+      await guardarCategoriaNovedad({ ...c, categoria: c.categoriaTexto, activo: !c.activo });
+      pintarTiposNovedad(contenedor);
+    } catch (err) {
+      avisar(textoError(err));
+    }
+  }));
 }
