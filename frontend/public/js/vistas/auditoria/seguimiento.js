@@ -6,7 +6,7 @@ import {
   reasignarAsignaciones, devolverAsignaciones, suscribirseAAsignaciones,
 } from "../../api.js";
 import {
-  esc, formatearFechaHora, formatearMinutos, textoError, avisar, pedirDatos, haceDiasISO,
+  esc, formatearFechaHora, formatearMinutos, textoError, avisar, pedirDatos, haceDiasISO, copiarTexto,
 } from "../../util.js";
 import { estaViva, estadoValidacion } from "../../domain/auditoria.js";
 import { atrasoNeto } from "../../domain/pausas.js";
@@ -38,7 +38,10 @@ export async function render(contenedor, ctx, nav) {
           <input id="fTexto" type="text" placeholder="Código o tarea" style="width:160px">
           <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fAtrasadas"> Solo atrasadas</label>
         </div>
-        <button class="btn btn-sm" id="btnRefrescar">Actualizar</button>
+        <div class="acciones-fila">
+          <button class="btn btn-sm" id="btnCopiarVisibles" title="Códigos de lo que ves (con su RE en Enviado), uno debajo del otro, para el filtro de código de Sytex">Copiar códigos de lo visible</button>
+          <button class="btn btn-sm" id="btnRefrescar">Actualizar</button>
+        </div>
       </div>
       <div class="muted" id="resumen" style="margin-bottom:8px"></div>
       <div class="tabla-alta">
@@ -169,6 +172,13 @@ export async function render(contenedor, ctx, nav) {
   alCambiarFiltro("texto", $("#fTexto"), "input");
   alCambiarFiltro("soloAtrasadas", $("#fAtrasadas"));
   $("#btnRefrescar").addEventListener("click", cargar);
+  $("#btnCopiarVisibles").addEventListener("click", async () => {
+    const codigos = [...new Set(visibles().flatMap(({ a, re }) =>
+      [a.codigo, a.tipo === "auditoria" && estaViva(a.estado) && re?.estadoSytex === "Enviado" ? re.codigo : null]).filter(Boolean))];
+    if (!codigos.length) return avisar("No hay códigos en la vista.", "ok");
+    await copiarTexto(codigos.join("\n"));
+    avisar(`${codigos.length} código(s) copiados: pégalos en el filtro de código de Sytex.`, "ok");
+  });
 
   $("#filas").addEventListener("change", (ev) => {
     const tr = ev.target.closest("tr[data-id]");
