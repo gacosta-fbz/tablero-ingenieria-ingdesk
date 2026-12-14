@@ -92,11 +92,3 @@ test("prioridad: Sitoc primero y, dentro de cada grupo, lo más antiguo", async 
   assert.deepEqual(lista.map((f) => f.codigo), ["A", "B", "C", "D"], "no modifica la original");
   assert.deepEqual(ordenarParaAsignar(lista, []).map((f) => f.codigo), ["C", "A", "D", "B"]);
 });
-
-test("correcciones: cualquiera en jornada, sin importar el bloque en curso", async () => {
-  const { disponibleParaBloque } = await import("../reparto.js");
-  const s = { jornada: { estado: "en_jornada" }, bloque: "Mantenimientos" };
-  assert.equal(disponibleParaBloque(s, "Instalaciones"), false);
-  assert.equal(disponibleParaBloque(s, "Correcciones"), true);
-  assert.equal(disponibleParaBloque({ jornada: { estado: "almuerzo" }, bloque: null }, "Correcciones"), false);
-});

@@ -36,7 +36,7 @@ export function reporTarea(formularios, ctx) {
   return mapa;
 }
 
-export const ETIQUETA_BLOQUE = { Instalaciones: "Instalaciones y traslados", Mantenimientos: "Mantenimientos", Correcciones: "Correcciones" };
+export const ETIQUETA_BLOQUE = { Instalaciones: "Instalaciones y traslados", Mantenimientos: "Mantenimientos" };
 
 /** Opciones de plantilla para el filtro múltiple, agrupadas por bloque y tipo. */
 export function opcionesPlantillas(plantillas, { soloPrincipales = false, bloque = null } = {}) {
@@ -44,8 +44,7 @@ export function opcionesPlantillas(plantillas, { soloPrincipales = false, bloque
     : ETIQUETA_BLOQUE[p.bloque] ?? "Otras");
   const orden = (g) => ["Instalaciones y traslados", "Mantenimientos", "Otras", "RE (comprobación eléctrica)", "Correcciones"].indexOf(g);
   return plantillas
-    .filter((p) => bloque === "Correcciones" ? p.tipo === "correccion"
-      : (!soloPrincipales || p.tipo === "principal") && (!bloque || p.bloque === bloque))
+    .filter((p) => (!soloPrincipales || p.tipo === "principal") && (!bloque || p.bloque === bloque))
     .map((p) => ({ valor: p.plantilla, texto: plantillaCorta(p.plantilla), grupo: grupo(p) }))
     .sort((a, b) => orden(a.grupo) - orden(b.grupo) || a.texto.localeCompare(b.texto, "es"));
 }

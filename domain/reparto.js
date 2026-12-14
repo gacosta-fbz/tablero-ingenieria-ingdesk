@@ -46,13 +46,10 @@ export function bloqueEnCurso(carga) {
   return null;
 }
 
-/**
- * ¿Entra por defecto en un reparto del bloque `bloque`? Activo, en jornada (o sin horario) y libre o en ese bloque.
- * Las correcciones son cortas y siguen al formulario principal: cualquiera en jornada puede tomarlas.
- */
+/** ¿Entra por defecto en un reparto del bloque `bloque`? Activo, en jornada (o sin horario) y libre o en ese bloque. */
 export function disponibleParaBloque({ jornada, bloque: enCurso }, bloque) {
   const enHorario = jornada?.estado === "en_jornada" || jornada?.estado === "sin_horario";
-  return enHorario && (bloque === "Correcciones" || enCurso === null || enCurso === bloque);
+  return enHorario && (enCurso === null || enCurso === bloque);
 }
 
 /**

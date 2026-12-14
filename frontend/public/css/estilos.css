@@ -46,7 +46,7 @@ html[data-ancho="centrado"] .contenedor{max-width:1280px}
 .metrica{background:var(--bg2);border-radius:10px;padding:14px 16px;border:1px solid var(--border)}
 .metrica .valor{font-size:24px;font-weight:700}
 .metrica .etiqueta{font-size:12px;color:var(--text2);margin-bottom:4px}
-table{width:100%;border-collapse:collapse;font-size:13px;background:var(--bg2);border-radius:10px;overflow:clip;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px;background:var(--bg2);border-radius:10px;overflow:hidden;border:1px solid var(--border)}
 th{text-align:left;padding:9px 12px;font-weight:600;color:var(--text2);background:var(--bg3);font-size:12px;border-bottom:1px solid var(--border)}
 td{padding:9px 12px;border-bottom:1px solid var(--border)}
 tr:last-child td{border-bottom:none}
@@ -101,7 +101,7 @@ details summary{cursor:pointer;color:var(--text2);font-size:13px;margin:8px 0}
 .segmentado button.activo{background:var(--accent);color:var(--on-accent);font-weight:600}
 .barra-accion{position:sticky;bottom:0;background:var(--bg2);border-top:1px solid var(--border2);padding:12px 14px;margin:12px -18px -18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-radius:0 0 12px 12px}
 .tabla-alta{max-height:max(320px,calc(100vh / var(--escala,1) - 330px));overflow:auto}
-.tabla-alta thead th{position:sticky;top:-1px;background:var(--bg3);z-index:3;box-shadow:inset 0 -1px 0 var(--border2)}
+.tabla-alta thead th{position:sticky;top:0;background:var(--bg2);z-index:1}
 .codigo{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
 .fila-sel td{background:var(--sel)}
 .fila-atrasada td{background:var(--atrasada)}
@@ -180,7 +180,3 @@ input,select,textarea,button{font-weight:inherit}
 .multi-opcion.marcada{background:var(--sel)}
 .multi-check{width:16px;flex:none;color:var(--accent);font-weight:700}
 .multi-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);margin-top:6px;padding-top:8px}
-
-/* Tarjeta que llena el alto (altoPantalla.js): la barra de acciones va al final */
-.card-llena{display:flex;flex-direction:column}
-.card-llena>.barra-accion{margin-top:auto}

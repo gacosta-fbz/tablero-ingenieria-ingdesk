@@ -18,8 +18,8 @@ const filtro = { tipos: new Set(), texto: "" };
 export const TIPOS_ALERTA = {
   no_auditable: { titulo: "No auditable: por confirmar", corto: "No auditable", ayuda: "El auditor no pudo auditarlo. Confirma (sale de su meta) o respóndele con la solución." },
   estructura_tarea: { titulo: "Tareas que rompen el flujo", corto: "Flujo de tarea", ayuda: "Una tarea solo puede tener un formulario principal, a lo sumo su corrección y a lo sumo un RE. Revisar y escalar." },
-  generar_correccion: { titulo: "Corrección por confirmar", corto: "Corrección pendiente", ayuda: "El formulario base está Cancelado y su corrección aún no aparece en Sytex. Sytex la crea sola: confirma que quedó creada e importa de nuevo. Se cierra sola cuando la corrección llega." },
-  eliminar_correccion: { titulo: "Eliminar corrección", corto: "Eliminar corrección", ayuda: "El formulario base quedó Aprobado pero tiene una corrección: ya no aplica y debe eliminarse en Sytex." },
+  generar_correccion: { titulo: "Generar corrección", corto: "Generar corrección", ayuda: "El resultado pasó de Aprobado a Cancelado: falta crear la corrección en Sytex." },
+  eliminar_correccion: { titulo: "Eliminar corrección", corto: "Eliminar corrección", ayuda: "El resultado pasó de Cancelado a Aprobado: la corrección ya no aplica y debe eliminarse en Sytex." },
   cerrado_por_otro: { titulo: "Cerrados por otra persona", corto: "Cerrado por otro", ayuda: "Quien cerró en Sytex no es el auditor asignado: no se le cuenta a nadie hasta que se aclare." },
 };
 const PREFIJO_SOL = "sol:";
@@ -107,7 +107,7 @@ export async function render(contenedor, ctx, nav) {
           ${lista.some((a) => a.codigo) ? `<button class="btn btn-sm" data-copiar="${esc(tipo)}">Copiar códigos</button>` : ""}
         </div>
         <p class="muted" style="margin-bottom:10px">${esc(TIPOS_ALERTA[tipo].ayuda)}${masivo ? "" : " Estas se atienden una por una."}</p>
-        <div class="tabla-alta" data-alto-fijo style="max-height:420px"><table><tbody>${lista.map((a) => `
+        <div class="tabla-alta" style="max-height:420px"><table><tbody>${lista.map((a) => `
           <tr data-id="${esc(a.id)}" class="${seleccion.has(a.id) ? "fila-sel" : ""}">
             <td style="width:28px">${masivo ? `<input type="checkbox" data-sel ${seleccion.has(a.id) ? "checked" : ""}>` : ""}</td>
             <td style="width:150px"><span class="codigo">${esc(a.codigo ?? a.tarea ?? "")}</span>${a.codigo && a.tarea ? `<div class="muted codigo">${esc(a.tarea)}</div>` : ""}</td>

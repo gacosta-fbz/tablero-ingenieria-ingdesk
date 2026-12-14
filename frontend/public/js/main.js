@@ -2,7 +2,6 @@ import { supabase } from "./supabaseClient.js";
 import { obtenerColaborador } from "./api.js";
 import { mostrarMensaje, ocultarMensaje, textoError, esc, avisar } from "./util.js";
 import { montarMenuPreferencias } from "./preferencias.js";
-import { activarAltoPantalla } from "./altoPantalla.js";
 import * as vistaColaboradores from "./vistas/colaboradores.js";
 import * as vistaAuditoriaCoordinador from "./vistas/auditoriaCoordinador.js";
 import * as vistaAuditoriaAuditor from "./vistas/auditoriaAuditor.js";
@@ -62,7 +61,6 @@ document.getElementById("btnDefinirContrasena").addEventListener("click", async 
 
 document.getElementById("btnLogout").addEventListener("click", () => supabase.auth.signOut());
 montarMenuPreferencias(document.getElementById("topbarDerecha"));
-activarAltoPantalla();
 
 let pestanas = [];
 let uidPintado = null; // para no redibujar todo en cada renovación de token

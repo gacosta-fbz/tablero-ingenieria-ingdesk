@@ -3,7 +3,6 @@
 import {
   listarFormulariosEnviados, obtenerCodigosAsignados, obtenerCargaAuditores, asignarFormularios,
   listarHorarios, obtenerAjustes, listarNovedades, listarPausas, iniciarPausaFalla, finalizarPausa,
-  obtenerFormulariosDeTareas, listarAsignacionesDeCodigos,
 } from "../../api.js";
 import {
   esc, formatearFechaHora, formatearMinutos, mostrarMensaje, ocultarMensaje, textoError, avisar, pedirDatos, confirmar,
@@ -21,10 +20,6 @@ import { crearSelectorMultiple } from "../../selectorMultiple.js";
 let bloqueActual = "Instalaciones";
 let criterio = "nivelar";
 let plantillasElegidas = []; // filtro de plantillas de la bandeja (vacío = todas)
-// Cantidad de filas a mostrar: se recuerda en este navegador.
-const leerNumero = (clave, defecto) => { try { return Number(localStorage.getItem(clave)) || defecto; } catch { return defecto; } };
-const guardarNumero = (clave, n) => { try { localStorage.setItem(clave, String(n)); } catch { /* sin almacenamiento */ } };
-let mostrar = leerNumero("ingdesk.asignar.mostrar", 100); // 0 = todos
 
 const ETIQUETA_JORNADA = {
   en_jornada: ["En jornada", "ok"],
@@ -36,7 +31,6 @@ const ETIQUETA_JORNADA = {
   falla: ["Pausa por falla", "alerta"],
 };
 const BLOQUE_CORTO = { Instalaciones: "Instalaciones", Mantenimientos: "Mantenimientos", ambos: "Ambos bloques" };
-const BLOQUES = ["Instalaciones", "Mantenimientos", "Correcciones"];
 const norm = (s) => String(s ?? "").trim().toLowerCase();
 
 function inicioDeHoyMs() {
@@ -61,29 +55,7 @@ export async function render(contenedor, ctx) {
   // Siempre en orden de asignación: proyectos prioritarios (p. ej. Sitoc) primero y luego lo más antiguo.
   const claves = clavesPrioridad(ajustes.prioridadProyectos ?? "Sitoc");
   const libres = ordenarParaAsignar(
-    enviados.filter((f) => ["principal", "correccion"].includes(ctx.tipoPlantilla(f.plantilla)) && !asignados.has(f.codigo)), claves);
-  const esCorreccion = (f) => ctx.tipoPlantilla(f.plantilla) === "correccion";
-  // Bandeja de cada bloque: las correcciones van aparte, sin importar su familia.
-  const enBloque = (f, b) => (b === "Correcciones" ? esCorreccion(f) : !esCorreccion(f) && f.familia === b);
-
-  // Cada corrección, con su formulario principal y quien lo auditó (por defecto se le asigna a esa persona).
-  // Quien auditó = la última asignación de auditoría del principal; si se auditó fuera del tablero,
-  // la persona cuyo correo de Sytex coincide con quien lo cerró.
-  const origen = new Map();
-  const correcciones = libres.filter(esCorreccion);
-  if (correcciones.length) {
-    const deTareas = await obtenerFormulariosDeTareas(correcciones.map((f) => f.tarea)).catch(() => []);
-    const principales = deTareas.filter((f) => ctx.tipoPlantilla(f.plantilla) === "principal");
-    const historial = await listarAsignacionesDeCodigos(principales.map((f) => f.codigo)).catch(() => []);
-    const porCorreo = new Map();
-    for (const a of ctx.auditores) for (const c of [a.correoSytex, a.correo]) if (c) porCorreo.set(c.trim().toLowerCase(), a.uid);
-    for (const c of correcciones) {
-      const p = c.tarea ? principales.find((x) => x.tarea === c.tarea) : null;
-      const ultima = p ? historial.filter((a) => a.codigo === p.codigo && a.tipo === "auditoria").sort((x, y) => y.asignadoEnMs - x.asignadoEnMs)[0] : null;
-      const cerro = String(p?.revisadoPor || "").trim().toLowerCase();
-      origen.set(c.codigo, { principal: p ?? null, auditorId: ultima?.auditorId ?? porCorreo.get(cerro) ?? null });
-    }
-  }
+    enviados.filter((f) => ctx.tipoPlantilla(f.plantilla) === "principal" && !asignados.has(f.codigo)), claves);
   const prioritario = (f) => esPrioritario(f, claves);
   const seleccion = new Set();
   const ahora = Date.now();
@@ -132,11 +104,8 @@ export async function render(contenedor, ctx) {
           <span class="muted" title="Primero los proyectos prioritarios (${esc(ajustes.prioridadProyectos || "ninguno")}) y luego los más antiguos">primeros ${claves.length ? `(${esc(ajustes.prioridadProyectos)} primero, luego los más antiguos)` : "(los más antiguos)"}</span>
           <button class="btn btn-sm" id="btnLote">Seleccionar</button>
           <button class="btn btn-sm" id="btnLimpiar">Quitar selección</button>
-          <button class="btn btn-sm btn-primario oculto" id="btnOriginal" title="Cada corrección seleccionada (o todas las visibles si no hay selección) va a quien auditó su formulario principal">↩ A su auditor original</button>
           <button class="btn btn-sm btn-primario" id="btnSugerir" title="Llena la cola de los auditores disponibles hasta ${objetivo} min con lo más antiguo">✨ Sugerir reparto</button>
           <span class="muted" id="conteoVisible"></span>
-          <label class="muted" style="display:flex;gap:6px;align-items:center;margin-left:auto">Mostrar
-            <select id="mostrar">${[25, 50, 100, 200, 500, 0].map((n) => `<option value="${n}" ${n === mostrar ? "selected" : ""}>${n || "Todos"}</option>`).join("")}</select></label>
         </div>
         <div class="tabla-alta">
           <table>
@@ -236,19 +205,15 @@ export async function render(contenedor, ctx) {
     const texto = $("#fTexto").value.trim().toLowerCase();
     const soloRe = $("#fRe").checked;
     return libres
-      .filter((f) => enBloque(f, bloqueActual))
+      .filter((f) => f.familia === bloqueActual)
       .filter((f) => plantillas.size === 0 || plantillas.has(f.plantilla))
       .filter((f) => !soloRe || (f.tarea && re.has(f.tarea)))
       .filter((f) => !texto || [f.codigo, f.tarea, f.proyecto].some((v) => (v || "").toLowerCase().includes(texto)));
   };
 
   const pintarBloques = () => {
-    $("#bloques").innerHTML = BLOQUES.map((b) =>
-      `<button data-bloque="${b}" class="${b === bloqueActual ? "activo" : ""}">${esc(ETIQUETA_BLOQUE[b])} (${libres.filter((f) => enBloque(f, b)).length})</button>`).join("");
-    $("#btnOriginal").classList.toggle("oculto", bloqueActual !== "Correcciones");
-    // Las correcciones no dependen del RE: el filtro no aplica.
-    $("#fRe").closest("label").classList.toggle("oculto", bloqueActual === "Correcciones");
-    if (bloqueActual === "Correcciones") $("#fRe").checked = false;
+    $("#bloques").innerHTML = ["Instalaciones", "Mantenimientos"].map((b) =>
+      `<button data-bloque="${b}" class="${b === bloqueActual ? "activo" : ""}">${esc(ETIQUETA_BLOQUE[b])} (${libres.filter((f) => f.familia === b).length})</button>`).join("");
     $("#bloques").querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => {
       bloqueActual = btn.dataset.bloque;
       seleccion.clear();
@@ -269,19 +234,16 @@ export async function render(contenedor, ctx) {
   };
 
   const pintarFilas = () => {
-    const todos = visibles();
-    // Se muestran los primeros N (en orden de asignación); «Tomar los N» y «Sugerir» siguen usando todo el filtro.
-    const lista = mostrar ? todos.slice(0, mostrar) : todos;
-    const nPrio = todos.filter(prioritario).length;
-    $("#conteoVisible").textContent = `${lista.length < todos.length ? `Mostrando ${lista.length} de ${todos.length}` : todos.length} sin asignar en este filtro${nPrio ? ` · ${nPrio} prioritarios` : ""}`;
+    const lista = visibles();
+    const nPrio = lista.filter(prioritario).length;
+    $("#conteoVisible").textContent = `${lista.length} sin asignar en este filtro${nPrio ? ` · ${nPrio} prioritarios` : ""}`;
     $("#filas").innerHTML = lista.map((f) => {
       const sel = seleccion.has(f.codigo);
       const dias = Math.floor(minutosEntre(f.enviadoEl, ahora) / 1440);
-      const reTarea = f.tarea && !esCorreccion(f) ? re.get(f.tarea) : null;
-      const o = origen.get(f.codigo);
+      const reTarea = f.tarea ? re.get(f.tarea) : null;
       return `<tr class="${sel ? "fila-sel" : ""}" data-codigo="${esc(f.codigo)}">
         <td><input type="checkbox" ${sel ? "checked" : ""}></td>
-        <td><span class="codigo">${esc(f.codigo)}</span>${prioritario(f) ? ' <span class="chip chip-prioridad" title="Proyecto prioritario: se asigna primero">★ Prioridad</span>' : ""}<div class="muted codigo">${esc(f.tarea ?? "sin tarea")}</div>${o ? `<div class="muted">Corrige ${o.principal ? `<span class="codigo">${esc(o.principal.codigo)}</span> (${esc(o.principal.estadoSytex)})` : "— sin principal en el tablero"} · auditó: <strong>${o.auditorId ? esc(ctx.nombre(o.auditorId)) : "sin dato"}</strong></div>` : ""}</td>
+        <td><span class="codigo">${esc(f.codigo)}</span>${prioritario(f) ? ' <span class="chip chip-prioridad" title="Proyecto prioritario: se asigna primero">★ Prioridad</span>' : ""}<div class="muted codigo">${esc(f.tarea ?? "sin tarea")}</div></td>
         <td>${esc(plantillaCorta(f.plantilla))}</td>
         <td class="muted">${esc(f.proyecto ?? "")}</td>
         <td data-orden="${f.enviadoEl ?? ""}" class="nowrap">${formatearFechaHora(f.enviadoEl)}</td>
@@ -404,18 +366,11 @@ export async function render(contenedor, ctx) {
     if (!tr) return;
     if (ev.target.checked) seleccion.add(tr.dataset.codigo); else seleccion.delete(tr.dataset.codigo);
     tr.classList.toggle("fila-sel", ev.target.checked);
-    $("#selTodos").checked = [...$("#filas").querySelectorAll("tr[data-codigo] input")].every((c) => c.checked);
+    $("#selTodos").checked = visibles().every((f) => seleccion.has(f.codigo));
     pintarResumen();
   });
-  // El check del encabezado marca las filas que se ven en la tabla.
   $("#selTodos").addEventListener("change", (ev) => {
-    $("#filas").querySelectorAll("tr[data-codigo]").forEach((tr) =>
-      (ev.target.checked ? seleccion.add(tr.dataset.codigo) : seleccion.delete(tr.dataset.codigo)));
-    pintarFilas();
-  });
-  $("#mostrar").addEventListener("change", (ev) => {
-    mostrar = Number(ev.target.value);
-    guardarNumero("ingdesk.asignar.mostrar", mostrar);
+    visibles().forEach((f) => (ev.target.checked ? seleccion.add(f.codigo) : seleccion.delete(f.codigo)));
     pintarFilas();
   });
   $("#btnLote").addEventListener("click", () => {
@@ -515,35 +470,6 @@ export async function render(contenedor, ctx) {
       await render(contenedor, ctx);
     } catch (err) {
       mostrarMensaje(msg, textoError(err), "error");
-      btn.disabled = false;
-    }
-  });
-
-  // Correcciones: cada una a quien auditó su principal.
-  $("#btnOriginal").addEventListener("click", async (ev) => {
-    const btn = ev.currentTarget;
-    const lista = seleccion.size ? visibles().filter((f) => seleccion.has(f.codigo)) : visibles();
-    const porAuditor = new Map();
-    const sinOrigen = [];
-    for (const f of lista) {
-      const uid = origen.get(f.codigo)?.auditorId;
-      if (uid && ctx.auditores.some((a) => a.uid === uid)) (porAuditor.get(uid) ?? porAuditor.set(uid, []).get(uid)).push(f.codigo);
-      else sinOrigen.push(f.codigo);
-    }
-    if (!porAuditor.size) return avisar("Ninguna de estas correcciones tiene un auditor original activo: asígnalas con «A un auditor» o «Repartir entre varios».");
-    const reparto = [...porAuditor].map(([auditorId, codigos]) => ({ auditorId, codigos }));
-    const ok = await confirmar(
-      `Asignar ${lista.length - sinOrigen.length} corrección(es) a su auditor original`,
-      `${reparto.map((x) => `${ctx.nombre(x.auditorId)}: ${x.codigos.length}`).join(" · ")}${sinOrigen.length ? `. ${sinOrigen.length} sin auditor original quedan en la bandeja.` : "."}`,
-      { textoAceptar: "Asignar" });
-    if (!ok) return;
-    btn.disabled = true;
-    try {
-      const r = await asignarFormularios({ reparto, nota: "Corrección: al auditor del formulario principal" });
-      avisar(`Listo: ${r.formularios} corrección(es) asignadas — ${reparto.map((x) => `${ctx.nombre(x.auditorId)} (${x.codigos.length})`).join(", ")}.`, "ok");
-      await render(contenedor, ctx);
-    } catch (err) {
-      avisar(textoError(err));
       btn.disabled = false;
     }
   });

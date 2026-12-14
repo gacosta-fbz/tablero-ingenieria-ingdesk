@@ -3,7 +3,6 @@ import {
   reenviarInvitacion, listarHorarios,
 } from "../api.js";
 import { mostrarMensaje, ocultarMensaje, textoError, esc, pedirDatos, confirmar, avisar } from "../util.js";
-import { mejorarTabla } from "../tablas.js";
 
 const ETIQUETAS_PERMISOS = [
   ["coordinadorAuditoria", "Coordinador de Auditoría"],
@@ -35,8 +34,8 @@ export async function render(contenedor, yo) {
     </div>
 
     <div class="card">
-      <div class="cabecera-card"><h3>Equipo</h3><div class="acciones-fila"></div></div>
-      <div class="tabla-alta"><table>
+      <h3 style="margin-bottom:12px">Equipo</h3>
+      <div class="tabla-scroll"><table>
         <thead><tr><th>Nombre</th><th>Correo</th><th>País / Ciudad</th><th>Permisos</th><th>Estado</th><th></th></tr></thead>
         <tbody id="tablaColaboradores"></tbody>
       </table></div>
@@ -77,7 +76,6 @@ export async function render(contenedor, yo) {
   listarHorarios().then((hs) => {
     contenedor.querySelector("#paisesConHorario").innerHTML = hs.map((h) => `<option value="${esc(h.pais)}">`).join("");
   }).catch(() => {});
-  mejorarTabla(contenedor.querySelector("#tablaColaboradores").closest("table"), { id: "colaboradores" });
   await cargarTabla(contenedor, yo);
 }
 
@@ -96,11 +94,11 @@ async function cargarTabla(contenedor, yo) {
           <td>${esc(c.pais)} · ${esc(c.ciudadProvincia)}</td>
           <td>${permisos}</td>
           <td>${c.activo ? "Activo" : '<span class="aviso">Inactivo</span>'}</td>
-          <td style="width:1%"><div class="acciones-fila" style="flex-wrap:nowrap">
+          <td class="acciones-fila">
             <button class="btn btn-sm" data-accion="editar">Editar</button>
             <button class="btn btn-sm" data-accion="invitar" title="Reenviar el correo de acceso">Reenviar acceso</button>
             ${c.uid === yo?.uid ? "" : `<button class="btn btn-sm ${c.activo ? "btn-peligro" : ""}" data-accion="activo">${c.activo ? "Desactivar" : "Activar"}</button>`}
-          </div></td>
+          </td>
         </tr>`;
     }).join("");
 
