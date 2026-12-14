@@ -9,7 +9,8 @@ import {
   esc, formatearFechaHora, formatearMinutos, textoError, avisar, pedirDatos, haceDiasISO, copiarTexto,
 } from "../../util.js";
 import { estaViva, estadoValidacion } from "../../domain/auditoria.js";
-import { atrasoNeto } from "../../domain/pausas.js";
+import { textoMotivos } from "../../domain/pausas.js";
+import { prepararReloj, tiempoDe } from "../../reloj.js";
 import { plantillaCorta, reporTarea, etiquetaEstado, badgeSytex, opcionesPlantillas } from "./contexto.js";
 import { crearSelectorMultiple } from "../../selectorMultiple.js";
 import { mejorarTabla } from "../../tablas.js";
@@ -92,7 +93,10 @@ export async function render(contenedor, ctx, nav) {
     const re = reporTarea(deTareas, ctx);
     const paquetes = new Map((await listarPaquetes(asignaciones.map((a) => a.paqueteId))).map((p) => [p.id, p]));
     const desde = Math.min(Date.now(), ...asignaciones.map((a) => a.asignadoEnMs));
-    const pausas = await listarPausas({ desdeISO: new Date(desde - 24 * 3600e3).toISOString() }).catch(() => []);
+    const [pausas, datosReloj] = await Promise.all([
+      listarPausas({ desdeISO: new Date(desde - 24 * 3600e3).toISOString() }).catch(() => []),
+      prepararReloj({ desdeMs: desde - 24 * 3600e3 }),
+    ]);
     const ahora = Date.now();
     filas = asignaciones.map((a) => {
       const f = porCodigo.get(a.codigo);
@@ -100,9 +104,9 @@ export async function render(contenedor, ctx, nav) {
       const reF = f?.tarea && ctx.tipoPlantilla(f.plantilla) === "principal" ? re.get(f.tarea) : null;
       return {
         a, f, re: reF, paquete: paquetes.get(a.paqueteId),
-        // Tiempo neto: descuenta pausas activas, por falla y la espera de ayuda de ese formulario.
-        tiempo: atrasoNeto(a.asignadoEnMs, a.tipo === "auditoria" ? ctx.sla(f?.plantilla) : null,
-          estaViva(a.estado) ? ahora : (a.cerradoEnMs ?? ahora), pausas.filter((p) => p.colaboradorId === a.auditorId), a.codigo),
+        // Tiempo neto: descuenta pausas, espera de ayuda, fuera de horario, almuerzo, ausencias y revisiones.
+        tiempo: tiempoDe(datosReloj, ctx.colaborador(a.auditorId), a, a.tipo === "auditoria" ? ctx.sla(f?.plantilla) : null,
+          estaViva(a.estado) ? ahora : (a.cerradoEnMs ?? ahora), pausas.filter((p) => p.colaboradorId === a.auditorId)),
         validacion: estadoValidacion(a, f, reF, ctx.colaborador(a.auditorId)),
       };
     });
@@ -150,7 +154,7 @@ export async function render(contenedor, ctx, nav) {
         <td class="muted">${esc(f?.proyecto ?? "")}</td>
         <td>${esc(ctx.nombre(a.auditorId))}</td>
         <td data-orden="${a.asignadoEnMs ?? ""}">${formatearFechaHora(a.asignadoEnMs)}
-          <div class="${viva && tiempo.atrasada ? "etiqueta-estado alerta" : "muted"}">${viva ? `hace ${formatearMinutos(tiempo.minutos)}` : formatearMinutos(tiempo.minutos)}${tiempo.sla ? ` / ${tiempo.sla} min` : ""}</div></td>
+          <div class="${viva && tiempo.atrasada ? "etiqueta-estado alerta" : "muted"}" title="${esc(textoMotivos(tiempo) || "Tiempo efectivo")}">${formatearMinutos(tiempo.minutos)}${tiempo.sla ? ` / ${tiempo.sla} min` : ""}${tiempo.pausados ? " ⏸" : ""}</div></td>
         <td>${badgeSytex(f?.estadoSytex)}</td>
         <td>${estadoHtml}</td>
         <td>${detalle(x)}</td>

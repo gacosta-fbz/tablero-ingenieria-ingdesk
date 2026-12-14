@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { minutosEnPausa, atrasoNeto, estadoPausas, jornadaEn, pausasPendientesMin } from "../pausas.js";
+import { minutosEnPausa, atrasoNeto, estadoPausas, jornadaEn, pausasPendientesMin, tramosFueraDeHorario, tramosSinReloj, textoMotivos } from "../pausas.js";
 
 const M = 60000;
 // Martes 8 de diciembre de 2026, 10:00 en Bogotá (UTC-5).
@@ -23,7 +23,7 @@ test("minutosEnPausa: solapes una sola vez; la de ayuda solo para su formulario;
 test("atrasoNeto descuenta las pausas del tiempo del formulario", () => {
   const pausas = [p({ inicioMs: T + 5 * M, finMs: T + 20 * M })];
   const r = atrasoNeto(T, 15, T + 25 * M, pausas, "FO-1");
-  assert.deepEqual(r, { minutos: 10, bruto: 25, pausados: 15, sla: 15, atrasada: false, exceso: 0 });
+  assert.deepEqual(r, { minutos: 10, bruto: 25, pausados: 15, motivos: { activa: 15 }, sla: 15, atrasada: false, exceso: 0 });
   assert.equal(atrasoNeto(T, 15, T + 25 * M, [], "FO-1").atrasada, true);
 });
 
@@ -55,4 +55,46 @@ test("pausasPendientesMin: lo que queda por tomar hoy", () => {
   assert.equal(pausasPendientesMin(estadoPausas([], T), 15), 30);
   assert.equal(pausasPendientesMin(estadoPausas([p({ jornada: "AM", inicioMs: T - 60 * M, finMs: T - 45 * M })], T), 15), 15);
   assert.equal(pausasPendientesMin(estadoPausas([], T + 3 * 60 * M), 15), 15);
+});
+
+const HORARIO = {
+  zonaHoraria: "America/Bogota", almuerzoInicio: "12:00", almuerzoFin: "13:00",
+  dias: { 1: { inicio: "07:00", fin: "16:30" }, 2: { inicio: "07:00", fin: "16:30" }, 3: { inicio: "07:00", fin: "16:30" },
+    4: { inicio: "07:00", fin: "16:30" }, 5: { inicio: "07:00", fin: "16:00" }, 6: null, 7: null },
+};
+const co = (s) => Date.parse(`${s}-05:00`);
+
+test("reloj: de viernes 15:30 a lunes 8:00 solo corren 90 min (noches y fin de semana no cuentan)", () => {
+  const d = co("2026-12-11T15:30:00"), h = co("2026-12-14T08:00:00");
+  const t = atrasoNeto(d, 60, h, tramosFueraDeHorario(d, h, HORARIO));
+  assert.equal(t.minutos, 90);
+  assert.deepEqual(Object.keys(t.motivos), ["fuera_horario"]);
+});
+
+test("reloj: el almuerzo de 12 a 1 no cuenta; una revisión detiene los demás formularios pero no a sí misma", () => {
+  const d = co("2026-12-14T11:30:00"), h = co("2026-12-14T13:30:00");
+  const tramos = tramosSinReloj({ desdeMs: d, hastaMs: h, horario: HORARIO,
+    revisiones: [{ codigo: "FO-R", iniciadoEnMs: co("2026-12-14T13:00:00"), respondidoEnMs: h }] });
+  const otro = atrasoNeto(d, 60, h, tramos, "FO-1");
+  assert.equal(otro.minutos, 30);
+  assert.deepEqual(otro.motivos, { almuerzo: 60, revision: 30 });
+  assert.equal(atrasoNeto(d, null, h, tramos, "FO-R").minutos, 60, "la revisión misma solo descuenta el almuerzo");
+  assert.match(textoMotivos(otro), /Reloj detenido 1 h 30 min: Almuerzo 1 h · Atendiendo una revisión 30 min/);
+});
+
+test("reloj: una ausencia avisada detiene el reloj hasta que se cierra, o hasta la hora de regreso que dio", () => {
+  const d = co("2026-12-14T08:00:00"), h = co("2026-12-14T11:00:00");
+  const cerrada = tramosSinReloj({ desdeMs: d, hastaMs: h, ausencias: [{ creadaEnMs: co("2026-12-14T09:00:00"), cerradaEnMs: co("2026-12-14T10:00:00") }] });
+  assert.equal(atrasoNeto(d, 60, h, cerrada).minutos, 120);
+  const conRegreso = tramosSinReloj({ desdeMs: d, hastaMs: h, ausencias: [{ creadaEnMs: co("2026-12-14T09:00:00"), regresoEstimadoMs: co("2026-12-14T09:30:00") }] });
+  assert.equal(atrasoNeto(d, 60, h, conRegreso).minutos, 150);
+  const abierta = tramosSinReloj({ desdeMs: d, hastaMs: h, ausencias: [{ creadaEnMs: co("2026-12-14T10:00:00") }] });
+  assert.equal(atrasoNeto(d, 60, h, abierta).minutos, 120);
+});
+
+test("reloj: sin horario configurado no se descuenta nada por horario", () => {
+  assert.deepEqual(tramosFueraDeHorario(co("2026-12-14T08:00:00"), co("2026-12-14T20:00:00"), null), []);
+  const noche = tramosFueraDeHorario(co("2026-12-14T15:00:00"), co("2026-12-14T20:00:00"), HORARIO);
+  assert.deepEqual(noche.map((t) => t.tipo), ["fuera_horario"]);
+  assert.equal(Math.round((noche[0].finMs - noche[0].inicioMs) / 60000), 210);
 });

@@ -177,6 +177,7 @@ function asignacionDesdeFila(fila) {
     asignadoPor: fila.asignado_por,
     estadoAlAsignar: fila.estado_al_asignar,
     iniciadoEnMs: aMs(fila.iniciado_en),
+    respondidoEnMs: aMs(fila.respondido_en),
     cerradoEnMs: aMs(fila.cerrado_en),
     cerradoPorCorreo: fila.cerrado_por_correo,
     resultadoRevision: fila.resultado_revision,
@@ -609,6 +610,27 @@ export async function guardarAjustes({ pausaActivaMin, telegramGrupoId, telegram
     p_telegram_grupo_id: telegramGrupoId || null,
     p_telegram_temas: telegramTemas ?? {},
   });
+}
+
+// --- Lo que detiene el reloj además de las pausas (ver domain/pausas.js tramosSinReloj) ---
+/** Ausencias avisadas desde `desdeISO` (o aún abiertas), sin la conversación. */
+export async function listarAusencias({ colaboradorId = null, desdeISO }) {
+  let q = supabase.from("novedades").select("id, colaborador_id, creada_en, cerrada_en, regreso_estimado, estado").eq("tipo", "ausencia");
+  if (colaboradorId) q = q.eq("colaborador_id", colaboradorId);
+  const { data, error } = await q.or(`estado.neq.cerrada,cerrada_en.gte.${desdeISO}`).limit(1000);
+  if (error) throw new Error(error.message);
+  return (data || []).map((f) => ({
+    id: f.id, colaboradorId: f.colaborador_id, creadaEnMs: aMs(f.creada_en), cerradaEnMs: aMs(f.cerrada_en),
+    regresoEstimadoMs: aMs(f.regreso_estimado),
+  }));
+}
+/** Revisiones que el auditor empezó a atender desde `desdeISO`. */
+export async function listarRevisionesAtendidas({ auditorId = null, desdeISO }) {
+  let q = supabase.from("asignaciones").select("*").eq("tipo", "revision").gte("iniciado_en", desdeISO);
+  if (auditorId) q = q.eq("auditor_id", auditorId);
+  const { data, error } = await q.limit(1000);
+  if (error) throw new Error(error.message);
+  return (data || []).map(asignacionDesdeFila);
 }
 
 export async function listarHorarios() {

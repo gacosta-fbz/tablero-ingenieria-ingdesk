@@ -201,6 +201,9 @@ test("revisión de auditoría: mantiene sale de la lista; cambia espera a Sytex"
   assert.equal(await rpc(aud1, "responder_revision", { p_asignacion: r30.id, p_resultado: "mantiene", p_comentario: "Correcto" }), "completada");
   const r31 = await asig("FO-31", "revision");
   assert.equal(await rpc(aud2, "responder_revision", { p_asignacion: r31.id, p_resultado: "cambia", p_comentario: "Sí cumple, pasa a Aprobado" }), "esperando_sytex");
+  const esperando = await asig("FO-31", "revision");
+  assert.ok(esperando.respondido_en, "guarda cuándo respondió aunque siga esperando a Sytex");
+  assert.equal(esperando.cerrado_en, null);
   await importar([fila("FO-31", TRAS, "T31", "Aprobado")]);
   const fin = await asig("FO-31", "revision");
   assert.equal(fin.estado, "completada");

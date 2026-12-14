@@ -1,6 +1,7 @@
 // "Histórico y rendimiento" del auditor: lo que cerró en un periodo, con su
 // ritmo frente al tiempo estándar de cada plantilla. Ver domain/rendimiento.js.
 import { listarAsignaciones, obtenerFormularios, listarPlantillas, listarPausas } from "../api.js";
+import { prepararReloj, tramosDePersona } from "../reloj.js";
 import { esc, formatearFechaHora, formatearMinutos, haceDiasISO } from "../util.js";
 import { rendimiento, MAX_EFECTIVO_MIN } from "../domain/rendimiento.js";
 import { plantillaCorta, etiquetaEstado } from "./auditoria/contexto.js";
@@ -28,7 +29,7 @@ export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
       </div>
       <p class="muted">Cuenta lo que cerraste en el periodo. <strong>Ritmo</strong> = tiempo estándar de las plantillas ÷ tu tiempo efectivo:
       100 % es ir justo al estándar; más de 100 %, más rápido. El tiempo efectivo de cada formulario va desde tu cierre anterior
-      (o su asignación, si llegó después) hasta su cierre, sin pausas ni esperas de ayuda, y con un tope de ${MAX_EFECTIVO_MIN} min.</p>
+      (o su asignación, si llegó después) hasta su cierre, sin pausas, esperas de ayuda, almuerzo, tiempo fuera del horario, ausencias ni revisiones, y con un tope de ${MAX_EFECTIVO_MIN} min.</p>
     </div>
     <div id="hCuerpo"><p class="muted">Cargando…</p></div>`;
   const $ = (s) => contenedor.querySelector(s);
@@ -42,11 +43,15 @@ export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
     const cuerpo = $("#hCuerpo");
     cuerpo.innerHTML = '<p class="muted">Cargando…</p>';
     const desde = `${haceDiasISO(dias)}T00:00:00`;
-    const [asignaciones, plantillas, pausas] = await Promise.all([
+    const desdeMs = Date.parse(desde) - 7 * 24 * 3600e3; // lo asignado antes del periodo también cuenta
+    const [asignaciones, plantillas, pausasRegistradas, datosReloj] = await Promise.all([
       listarAsignaciones({ auditorId: yo.uid, cerradasDesdeISO: desde }),
       listarPlantillas(),
-      listarPausas({ colaboradorId: yo.uid, desdeISO: new Date(Date.parse(desde) - 24 * 3600e3).toISOString() }).catch(() => []),
+      listarPausas({ colaboradorId: yo.uid, desdeISO: new Date(desdeMs).toISOString() }).catch(() => []),
+      prepararReloj({ desdeMs, auditorId: yo.uid }),
     ]);
+    // Fuera de horario, almuerzo, ausencias y revisiones tampoco cuentan como tiempo trabajado.
+    const pausas = pausasRegistradas.concat(tramosDePersona(datosReloj, yo, desdeMs, Date.now()));
     const sla = new Map(plantillas.map((p) => [p.plantilla, p.slaMinutos]));
     const forms = new Map((await obtenerFormularios(asignaciones.map((a) => a.codigo))).map((f) => [f.codigo, f]));
     const r = rendimiento(asignaciones.map((a) => {

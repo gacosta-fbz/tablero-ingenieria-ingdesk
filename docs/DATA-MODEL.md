@@ -395,3 +395,27 @@ diferencia de una app que depende solo de reglas declarativas, aquí:
 - **Wall-clock / CPU por función:** 150 s / 2 s — de sobra para crear un
   usuario o para las funciones de Postgres (que no tienen ese límite, al
   no ser Edge Functions).
+
+## Corrección pendiente de confirmar y «Revisado por» (0013)
+
+- Quien auditó es siempre quien figura en «Revisado por»; «Aprobado por» ya no se usa de respaldo.
+- En cada importación, `_revisar_tarea` aplica la regla completa: principal Cancelado sin su corrección →
+  alerta `generar_correccion` (Sytex la crea; hay que confirmar que quedó creada), que se cierra sola cuando
+  la corrección llega; principal Aprobado con corrección → `eliminar_correccion`. Una alerta cerrada a mano
+  no se reabre hasta que el principal cambie de resultado.
+
+## Tipos de novedad editables (0014)
+
+- `categorias_novedad(categoria, categoria_texto, subcategoria, descripcion, activo, orden)`: la lista que
+  ve el auditor al reportar una novedad. Se edita con `guardar_categoria_novedad` (solo coordinación); un tipo
+  que ya no aplica se desactiva, no se borra.
+- `crear_novedad` valida contra esa lista y exige el código del formulario también al pedir ayuda.
+
+## Reloj de los formularios (0015 + domain/pausas.js)
+
+El tiempo de un formulario corre desde su asignación y se detiene con:
+pausas registradas (activa, por falla, espera de ayuda de ese formulario), fuera del horario del país
+(noches, días sin trabajo), el almuerzo, una ausencia avisada (desde el aviso hasta que se cierra o hasta
+la hora de regreso que dio) y mientras el auditor atiende una revisión (de `iniciado_en` a
+`respondido_en`, columna nueva de 0015). Lo calcula el navegador (`tramosSinReloj`, `atrasoNeto`), que
+además devuelve los minutos por motivo.
