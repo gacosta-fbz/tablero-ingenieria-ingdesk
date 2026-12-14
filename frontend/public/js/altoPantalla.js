@@ -63,6 +63,9 @@ function ajustar() {
   const tarjetas = [...raiz.querySelectorAll(".contenedor .card")]
     .filter((c) => c.offsetParent && !c.parentElement.closest(".card"));
   const ultima = tarjetas.at(-1);
+  // La que se estiró antes y ya no es la última (llegó contenido debajo) vuelve a su alto.
+  if (ultimaEstirada && ultimaEstirada !== ultima && !estiradas.has(ultimaEstirada)) ultimaEstirada.style.minHeight = "";
+  ultimaEstirada = ultima ?? null;
   if (ultima && !estiradas.has(ultima)) {
     const c = ultima.getBoundingClientRect();
     const escala = ultima.offsetHeight ? c.height / ultima.offsetHeight : zoom;
@@ -72,6 +75,8 @@ function ajustar() {
     ultima.style.minHeight = minimo > 120 ? `${Math.floor(minimo)}px` : "";
   }
 }
+
+let ultimaEstirada = null;
 
 function programar() {
   if (pendiente) return;

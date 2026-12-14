@@ -3,9 +3,10 @@
 import { listarAsignaciones, obtenerFormularios, listarPlantillas, listarPausas } from "../api.js";
 import { prepararReloj, tramosDePersona } from "../reloj.js";
 import { esc, formatearFechaHora, formatearMinutos, haceDiasISO } from "../util.js";
-import { rendimiento, MAX_EFECTIVO_MIN } from "../domain/rendimiento.js";
+import { rendimiento, MAX_EFECTIVO_MIN, resumirFilas, fechaLocal } from "../domain/rendimiento.js";
 import { plantillaCorta, etiquetaEstado } from "./auditoria/contexto.js";
 import { mejorarTabla } from "../tablas.js";
+import { barrasHorizontales, columnas, htmlTip } from "../graficos.js";
 
 let dias = 7;
 
@@ -73,6 +74,11 @@ export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
           ${s.cerradasPorOtro || s.reasignadas ? `<div class="muted">${s.cerradasPorOtro} cerrada(s) por otro · ${s.reasignadas} reasignada(s)</div>` : ""}</div>
       </div>
       <div class="grid-2">
+        <div class="card"><h3 style="margin-bottom:12px">Validadas por día</h3><div id="gMisDias"></div></div>
+        <div class="card"><h3 style="margin-bottom:4px">Ritmo por plantilla</h3>
+          <p class="muted" style="margin-bottom:12px">La línea punteada es el estándar (100 %). A la derecha, más rápido.</p><div id="gMisPlantillas"></div></div>
+      </div>
+      <div class="grid-2">
         <div class="card">
           <div class="cabecera-card"><h3>Formularios cerrados</h3><div class="acciones-fila"></div></div>
           <div class="tabla-alta"><table>
@@ -105,6 +111,35 @@ export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
         </div>
       </div>`;
     mejorarTabla(cuerpo.querySelector(".tabla-alta table"), { id: "historico" });
+
+    // Gráficos: todos los días del periodo (también los que no hubo cierres) y el ritmo por plantilla.
+    const serie = [];
+    for (let t = Date.parse(desde); t <= Date.now(); t += 24 * 3600e3) {
+      const ymd = fechaLocal(t, zona);
+      if (!serie.some((d) => d.fecha === ymd)) serie.push(r.dias.find((d) => d.fecha === ymd) ?? { fecha: ymd, validadas: 0, pctATiempo: null, ritmo: null });
+    }
+    columnas(cuerpo.querySelector("#gMisDias"), {
+      columnas: serie.map((d) => ({ etiqueta: fechaCorta(d.fecha), valor: d.validadas,
+        tip: htmlTip(fechaCorta(d.fecha), [["Validadas", String(d.validadas)], ["A tiempo", pct(d.pctATiempo)], ["Ritmo", pct(d.ritmo)]]) })),
+      vacio: "No validaste formularios en este periodo.",
+    });
+    const porPlantilla = new Map();
+    for (const x of r.filas.filter((f) => f.cuenta)) {
+      const k = plantillaCorta(x.f?.plantilla) || "(sin plantilla)";
+      (porPlantilla.get(k) ?? porPlantilla.set(k, []).get(k)).push(x);
+    }
+    const ritmoPlantillas = [...porPlantilla.entries()].map(([k, lista]) => ({ k, s: resumirFilas(lista) }))
+      .filter((p) => p.s.ritmo != null).sort((a, b) => b.s.validadas - a.s.validadas);
+    barrasHorizontales(cuerpo.querySelector("#gMisPlantillas"), {
+      filas: ritmoPlantillas.map((p) => ({
+        etiqueta: p.k, valor: p.s.ritmo, texto: pct(p.s.ritmo), nota: `${p.s.validadas} validada(s)`,
+        tenue: p.s.validadas < 3,
+        tip: htmlTip(p.k, [["Validadas", String(p.s.validadas)], ["A tiempo", pct(p.s.pctATiempo)], ["Promedio", p.s.promedioMin == null ? "—" : formatearMinutos(p.s.promedioMin)],
+          ["Estándar / trabajado", `${formatearMinutos(p.s.estandarMin)} / ${formatearMinutos(p.s.trabajadoMin)}`]]),
+      })),
+      referencia: { valor: 100, etiqueta: "Estándar 100 %" }, max: 150,
+      vacio: "Aún no hay formularios validados con tiempo estándar.",
+    });
   };
 
   await cargar();

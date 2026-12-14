@@ -47,3 +47,17 @@ test("excluye pendientes, cuenta revisiones y no auditables aparte, limita los h
   assert.deepEqual(dias.map((d) => [d.fecha, d.validadas]), [["2026-12-08", 1], ["2026-12-07", 1]]);
   assert.equal(fechaLocal(Date.UTC(2026, 11, 8, 3, 0)), "2026-12-07", "las 22:00 de Bogotá siguen siendo el 7");
 });
+
+test("rendimiento: si cerró fuera de horario estaba trabajando; la noche anterior no cuenta", async () => {
+  const { tramosFueraDeHorario } = await import("../pausas.js");
+  const h = { zonaHoraria: "America/Bogota", almuerzoInicio: "12:00", almuerzoFin: "13:00",
+    dias: { 1: { inicio: "07:00", fin: "16:30" }, 2: { inicio: "07:00", fin: "16:30" } } };
+  const co = (x) => Date.parse(`${x}-05:00`);
+  const tramos = tramosFueraDeHorario(co("2026-12-14T16:00:00"), co("2026-12-15T09:00:00"), h);
+  const r = rendimiento([
+    { codigo: "A", tipo: "auditoria", estado: "completada", asignadoEnMs: co("2026-12-14T16:00:00"), cerradoEnMs: co("2026-12-14T17:00:00"), slaMin: 60 },
+    { codigo: "B", tipo: "auditoria", estado: "completada", asignadoEnMs: co("2026-12-14T16:00:00"), cerradoEnMs: co("2026-12-15T07:30:00"), slaMin: 60 },
+  ], { pausas: tramos });
+  assert.equal(r.filas[0].efectivoMin, 60, "cerró a las 5 p. m.: trabajó de 4 a 5");
+  assert.equal(r.filas[1].efectivoMin, 30, "la noche no cuenta; de 7:00 a 7:30 sí");
+});

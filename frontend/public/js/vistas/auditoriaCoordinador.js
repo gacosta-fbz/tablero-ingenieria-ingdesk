@@ -9,6 +9,7 @@ import * as seguimiento from "./auditoria/seguimiento.js";
 import * as formularios from "./auditoria/formularios.js";
 import * as alertas from "./auditoria/alertas.js";
 import * as importar from "./auditoria/importar.js";
+import * as rendimiento from "./auditoria/rendimiento.js";
 
 let subtabActual = "asignar";
 let desuscribir = null;
@@ -20,6 +21,7 @@ export async function render(contenedor, yo) {
     { id: "seguimiento", texto: "Seguimiento", modulo: seguimiento },
     { id: "formularios", texto: "Formularios", modulo: formularios },
     ...(ctx.esCoordinador ? [
+      { id: "rendimiento", texto: "Rendimiento", modulo: rendimiento },
       { id: "alertas", texto: "Alertas y solicitudes", modulo: alertas },
       { id: "importar", texto: "Importar", modulo: importar },
     ] : []),

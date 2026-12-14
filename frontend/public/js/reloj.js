@@ -3,7 +3,7 @@
 // ausencia avisada ni mientras el auditor atiende una revisión.
 // Ver domain/pausas.js (tramosSinReloj, atrasoNeto).
 import { listarHorarios, listarAusencias, listarRevisionesAtendidas } from "./api.js";
-import { tramosSinReloj, atrasoNeto } from "./domain/pausas.js";
+import { tramosSinReloj, atrasoNeto, trabajoFueraDeHorario } from "./domain/pausas.js";
 
 const norm = (s) => (s ?? "").trim().toLowerCase();
 
@@ -27,7 +27,10 @@ export async function prepararReloj({ desdeMs, auditorId = null, horarios = null
  */
 export function tiempoDe(reloj, persona, asignacion, slaMin, hastaMs, pausas = []) {
   const desdeMs = asignacion.asignadoEnMs;
-  return atrasoNeto(desdeMs, slaMin, hastaMs, pausas.concat(tramosDePersona(reloj, persona, desdeMs, hastaMs)), asignacion.codigo);
+  let todas = pausas.concat(tramosDePersona(reloj, persona, desdeMs, hastaMs));
+  // Cerrado fuera de horario o en el almuerzo: estaba trabajando, ese tramo cuenta.
+  if (asignacion.cerradoEnMs != null && hastaMs === asignacion.cerradoEnMs) todas = trabajoFueraDeHorario(todas, hastaMs);
+  return atrasoNeto(desdeMs, slaMin, hastaMs, todas, asignacion.codigo);
 }
 
 /** Tramos sin reloj de una persona en [desdeMs, hastaMs] (para sumarlos a sus pausas). */

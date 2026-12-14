@@ -428,3 +428,13 @@ además devuelve los minutos por motivo.
   mientras está visible (como mucho una escritura por minuto). Sirve para "visto hace 2 h".
 - Se muestra a cualquier hora, dentro o fuera del horario. "Sugerir reparto" solo incluye a quien está
   conectado; a mano se puede asignar a cualquiera.
+
+## Vista gráfica del rendimiento
+
+- Coordinación: Auditoría → **Rendimiento** (`vistas/auditoria/rendimiento.js`): totales del equipo, validadas y
+  ritmo por auditor (barras con la línea del estándar 100 %), validadas por día y la tabla de detalle. Con menos
+  de `MUESTRA_MINIMA` (5) validadas el ritmo se pinta tenue.
+- Auditor: su "Histórico y rendimiento" suma validadas por día y ritmo por plantilla.
+- Gráficos hechos a mano en `js/graficos.js` (sin librerías), con los colores del tema.
+- Si alguien cierra un formulario fuera de su horario o en el almuerzo, ese tramo cuenta como trabajo
+  (`trabajoFueraDeHorario`); la noche o el almuerzo anteriores siguen sin contar.

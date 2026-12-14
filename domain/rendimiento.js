@@ -8,7 +8,7 @@
 // ese formulario) y se limita a MAX_EFECTIVO_MIN para que una noche o un fin
 // de semana entre dos cierres no dañe la cifra.
 import { minutosEntre } from "./auditoria.js";
-import { minutosEnPausa } from "./pausas.js";
+import { minutosEnPausa, trabajoFueraDeHorario } from "./pausas.js";
 
 export const MAX_EFECTIVO_MIN = 120;
 
@@ -39,7 +39,7 @@ export function rendimiento(asignaciones, { pausas = [], zona = "America/Bogota"
     if (propias.has(a.estado)) {
       const inicio = Math.min(a.cerradoEnMs, Math.max(a.asignadoEnMs, cierreAnterior ?? a.asignadoEnMs));
       const bruto = minutosEntre(inicio, a.cerradoEnMs);
-      const pausado = Math.min(bruto, minutosEnPausa(inicio, a.cerradoEnMs, pausas, a.codigo));
+      const pausado = Math.min(bruto, minutosEnPausa(inicio, a.cerradoEnMs, trabajoFueraDeHorario(pausas, a.cerradoEnMs), a.codigo));
       efectivoMin = Math.min(MAX_EFECTIVO_MIN, bruto - pausado);
       cierreAnterior = a.cerradoEnMs;
     }
@@ -53,32 +53,39 @@ export function rendimiento(asignaciones, { pausas = [], zona = "America/Bogota"
     };
   });
 
-  const resumir = (lista) => {
-    const validas = lista.filter((f) => f.cuenta);
-    const conSla = validas.filter((f) => f.slaMin);
-    const estandarMin = conSla.reduce((s, f) => s + f.slaMin, 0);
-    const trabajadoMin = conSla.reduce((s, f) => s + f.efectivoMin, 0);
-    const aTiempo = conSla.filter((f) => f.aTiempo).length;
-    return {
-      validadas: validas.length,
-      aTiempo,
-      pctATiempo: conSla.length ? Math.round((aTiempo / conSla.length) * 100) : null,
-      estandarMin,
-      trabajadoMin,
-      ritmo: ritmo(estandarMin, trabajadoMin),
-      promedioMin: conSla.length ? Math.round(trabajadoMin / conSla.length) : null,
-      revisiones: lista.filter((f) => f.tipo === "revision" && f.estado === "completada").length,
-      noAuditables: lista.filter((f) => f.estado === "no_auditable").length,
-      cerradasPorOtro: lista.filter((f) => f.estado === "cerrada_por_otro").length,
-      reasignadas: lista.filter((f) => f.estado === "reasignada" || f.estado === "devuelta").length,
-    };
-  };
+  return { filas, resumen: resumirFilas(filas), dias: porDiaDe(filas) };
+}
 
+/** Totales de un conjunto de filas ya calculadas por `rendimiento` (de una o varias personas). */
+export function resumirFilas(lista) {
+  const validas = lista.filter((f) => f.cuenta);
+  const conSla = validas.filter((f) => f.slaMin);
+  const estandarMin = conSla.reduce((s, f) => s + f.slaMin, 0);
+  const trabajadoMin = conSla.reduce((s, f) => s + f.efectivoMin, 0);
+  const aTiempo = conSla.filter((f) => f.aTiempo).length;
+  return {
+    validadas: validas.length,
+    aTiempo,
+    pctATiempo: conSla.length ? Math.round((aTiempo / conSla.length) * 100) : null,
+    estandarMin,
+    trabajadoMin,
+    ritmo: ritmo(estandarMin, trabajadoMin),
+    promedioMin: conSla.length ? Math.round(trabajadoMin / conSla.length) : null,
+    revisiones: lista.filter((f) => f.tipo === "revision" && f.estado === "completada").length,
+    noAuditables: lista.filter((f) => f.estado === "no_auditable").length,
+    cerradasPorOtro: lista.filter((f) => f.estado === "cerrada_por_otro").length,
+    reasignadas: lista.filter((f) => f.estado === "reasignada" || f.estado === "devuelta").length,
+  };
+}
+
+/** Los mismos totales por día local, del más reciente al más antiguo. */
+export function porDiaDe(filas) {
   const porDia = new Map();
   for (const f of filas) (porDia.get(f.fecha) ?? porDia.set(f.fecha, []).get(f.fecha)).push(f);
-  const dias = [...porDia.entries()]
+  return [...porDia.entries()]
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-    .map(([fecha, lista]) => ({ fecha, ...resumir(lista) }));
-
-  return { filas, resumen: resumir(filas), dias };
+    .map(([fecha, lista]) => ({ fecha, ...resumirFilas(lista) }));
 }
+
+/** Muestra mínima para comparar el ritmo de una persona (con menos, el dato es poco confiable). */
+export const MUESTRA_MINIMA = 5;

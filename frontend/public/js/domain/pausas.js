@@ -72,6 +72,15 @@ export function tramosFueraDeHorario(desdeMs, hastaMs, horario) {
 }
 
 /**
+ * Si alguien cerró un formulario fuera de su horario (o en el almuerzo), estaba
+ * trabajando: ese tramo no se descuenta. Se quita de `pausas` el tramo de
+ * horario que contiene el cierre; los demás (la noche anterior, etc.) siguen.
+ */
+export function trabajoFueraDeHorario(pausas, cierreMs) {
+  return pausas.filter((p) => !((p.tipo === "fuera_horario" || p.tipo === "almuerzo") && p.inicioMs < cierreMs && cierreMs <= p.finMs));
+}
+
+/**
  * Todo lo que detiene el reloj de una persona, además de sus pausas registradas:
  * horario (noches, fines de semana, almuerzo), sus ausencias avisadas (desde el
  * aviso hasta que se cierra o hasta la hora de regreso que dio) y el tiempo que
