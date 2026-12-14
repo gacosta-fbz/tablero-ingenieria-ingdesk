@@ -6,7 +6,7 @@ import {
   reasignarAsignaciones, devolverAsignaciones, suscribirseAAsignaciones,
 } from "../../api.js";
 import {
-  esc, formatearFechaHora, formatearMinutos, textoError, avisar, pedirDatos, haceDiasISO,
+  esc, formatearFechaHora, formatearMinutos, textoError, avisar, pedirDatos, haceDiasISO, copiarTexto,
 } from "../../util.js";
 import { estaViva, estadoValidacion } from "../../domain/auditoria.js";
 import { atrasoNeto } from "../../domain/pausas.js";
@@ -38,7 +38,10 @@ export async function render(contenedor, ctx, nav) {
           <input id="fTexto" type="text" placeholder="Código o tarea" style="width:160px">
           <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fAtrasadas"> Solo atrasadas</label>
         </div>
-        <button class="btn btn-sm" id="btnRefrescar">Actualizar</button>
+        <div class="acciones-fila">
+          <button class="btn btn-sm" id="btnCopiarVisibles" title="Códigos de lo que ves (con su RE en Enviado), uno debajo del otro, para el filtro de código de Sytex">Copiar códigos de lo visible</button>
+          <button class="btn btn-sm" id="btnRefrescar">Actualizar</button>
+        </div>
       </div>
       <div class="muted" id="resumen" style="margin-bottom:8px"></div>
       <div class="tabla-alta">
@@ -93,7 +96,8 @@ export async function render(contenedor, ctx, nav) {
     const ahora = Date.now();
     filas = asignaciones.map((a) => {
       const f = porCodigo.get(a.codigo);
-      const reF = f?.tarea ? re.get(f.tarea) : null;
+      // El RE solo cuenta para el formulario principal; la corrección se valida sola.
+      const reF = f?.tarea && ctx.tipoPlantilla(f.plantilla) === "principal" ? re.get(f.tarea) : null;
       return {
         a, f, re: reF, paquete: paquetes.get(a.paqueteId),
         // Tiempo neto: descuenta pausas activas, por falla y la espera de ayuda de ese formulario.
@@ -142,7 +146,7 @@ export async function render(contenedor, ctx, nav) {
       return `<tr data-id="${esc(a.id)}" class="${sel ? "fila-sel" : ""} ${viva && tiempo.atrasada ? "fila-atrasada" : ""}">
         <td>${viva ? `<input type="checkbox" ${sel ? "checked" : ""}>` : ""}</td>
         <td><span class="codigo">${esc(a.codigo)}</span><div class="muted codigo">${esc(f?.tarea ?? "")}</div></td>
-        <td>${esc(plantillaCorta(f?.plantilla))}</td>
+        <td>${esc(plantillaCorta(f?.plantilla))}${ctx.tipoPlantilla(f?.plantilla) === "correccion" ? ' <span class="chip">corrección</span>' : ""}</td>
         <td class="muted">${esc(f?.proyecto ?? "")}</td>
         <td>${esc(ctx.nombre(a.auditorId))}</td>
         <td data-orden="${a.asignadoEnMs ?? ""}">${formatearFechaHora(a.asignadoEnMs)}
@@ -169,6 +173,13 @@ export async function render(contenedor, ctx, nav) {
   alCambiarFiltro("texto", $("#fTexto"), "input");
   alCambiarFiltro("soloAtrasadas", $("#fAtrasadas"));
   $("#btnRefrescar").addEventListener("click", cargar);
+  $("#btnCopiarVisibles").addEventListener("click", async () => {
+    const codigos = [...new Set(visibles().flatMap(({ a, re }) =>
+      [a.codigo, a.tipo === "auditoria" && estaViva(a.estado) && re?.estadoSytex === "Enviado" ? re.codigo : null]).filter(Boolean))];
+    if (!codigos.length) return avisar("No hay códigos en la vista.", "ok");
+    await copiarTexto(codigos.join("\n"));
+    avisar(`${codigos.length} código(s) copiados: pégalos en el filtro de código de Sytex.`, "ok");
+  });
 
   $("#filas").addEventListener("change", (ev) => {
     const tr = ev.target.closest("tr[data-id]");

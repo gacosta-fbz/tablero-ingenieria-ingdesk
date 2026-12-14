@@ -260,18 +260,28 @@ export async function obtenerFormulariosDeTareas(tareas) {
  * @param {{texto?:string, estado?:string, plantilla?:string, desdeISO?:string, hastaISO?:string, limite?:number}} filtros
  */
 export async function buscarFormularios({ texto = "", estado = "", plantilla = "", desdeISO = "", hastaISO = "", limite = 300 } = {}) {
-  let q = supabase.from("formularios").select("*");
   // estado y plantilla: un valor o una lista (vacío = todos).
   const lista = (v) => (Array.isArray(v) ? v : v ? [v] : []);
-  if (lista(estado).length) q = q.in("estado_sytex", lista(estado));
-  if (lista(plantilla).length) q = q.in("plantilla", lista(plantilla));
-  if (desdeISO) q = q.gte("enviado_el", `${desdeISO}T00:00:00`);
-  if (hastaISO) q = q.lte("enviado_el", `${hastaISO}T23:59:59`);
   const t = texto.trim().replace(/[,()*]/g, "");
-  if (t) q = q.or(`codigo.ilike.*${t}*,tarea.ilike.*${t}*`);
-  const { data, error } = await q.order("enviado_el", { ascending: false }).limit(limite);
-  if (error) throw new Error(error.message);
-  return (data || []).map(formularioDesdeFila);
+  const consulta = () => {
+    let q = supabase.from("formularios").select("*");
+    if (lista(estado).length) q = q.in("estado_sytex", lista(estado));
+    if (lista(plantilla).length) q = q.in("plantilla", lista(plantilla));
+    if (desdeISO) q = q.gte("enviado_el", `${desdeISO}T00:00:00`);
+    if (hastaISO) q = q.lte("enviado_el", `${hastaISO}T23:59:59`);
+    if (t) q = q.or(`codigo.ilike.*${t}*,tarea.ilike.*${t}*`);
+    return q.order("enviado_el", { ascending: false }).order("codigo");
+  };
+  // Supabase entrega como máximo 1000 filas por consulta: se pide por páginas hasta el límite.
+  const filas = [];
+  for (let desde = 0; desde < limite; desde += PAGINA) {
+    const hasta = Math.min(limite, desde + PAGINA) - 1;
+    const { data, error } = await consulta().range(desde, hasta);
+    if (error) throw new Error(error.message);
+    filas.push(...(data || []));
+    if (!data || data.length < hasta - desde + 1) break;
+  }
+  return filas.map(formularioDesdeFila);
 }
 
 /** Formularios cerrados (para calcular tiempos reales por plantilla). */
@@ -685,6 +695,22 @@ export async function listarNovedades({ colaboradorId = null, cerradasDesdeISO =
   }
   return lista;
 }
+
+// --- Tipos de novedad (editables en Configuración) ---
+export async function listarCategoriasNovedad({ incluirInactivas = false } = {}) {
+  let q = supabase.from("categorias_novedad").select("*");
+  if (!incluirInactivas) q = q.eq("activo", true);
+  const { data, error } = await q.order("categoria_texto").order("orden").order("subcategoria");
+  if (error) throw new Error(error.message);
+  return (data || []).map((f) => ({
+    id: f.id, categoria: f.categoria, categoriaTexto: f.categoria_texto, subcategoria: f.subcategoria,
+    descripcion: f.descripcion, activo: f.activo, orden: f.orden,
+  }));
+}
+export const guardarCategoriaNovedad = ({ id = null, categoria, subcategoria, descripcion = null, activo = true, orden = null }) =>
+  invocarRpc("guardar_categoria_novedad", {
+    p_id: id, p_categoria: categoria, p_subcategoria: subcategoria, p_descripcion: descripcion, p_activo: activo, p_orden: orden,
+  });
 
 export const crearNovedad = ({ tipo, detalle, codigo = null, regresoEstimadoISO = null, categoria = null, subcategoria = null, enlace = null }) =>
   invocarRpc("crear_novedad", {

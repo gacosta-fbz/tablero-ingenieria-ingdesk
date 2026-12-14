@@ -69,7 +69,7 @@ export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
       </div>
       <div class="grid-2">
         <div class="card">
-          <h3 style="margin-bottom:10px">Formularios cerrados</h3>
+          <div class="cabecera-card"><h3>Formularios cerrados</h3><div class="acciones-fila"></div></div>
           <div class="tabla-alta"><table>
             <thead><tr><th>Código / tarea</th><th>Plantilla</th><th data-oculta>Proyecto</th><th>Tipo</th><th data-oculta>Asignado</th>
               <th>Cerrado</th><th>Tiempo efectivo</th><th>Estándar</th><th>Resultado</th></tr></thead>

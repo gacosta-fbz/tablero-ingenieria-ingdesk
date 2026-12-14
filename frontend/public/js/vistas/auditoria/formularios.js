@@ -8,7 +8,9 @@ import { crearSelectorMultiple } from "../../selectorMultiple.js";
 import { mejorarTabla } from "../../tablas.js";
 
 const filtros = { texto: "", estados: [], plantillas: [], desde: "", hasta: "" };
-const LIMITE = 300;
+// Cuántos formularios traer (los más recientes primero); se recuerda en este navegador.
+const OPCIONES_LIMITE = [100, 300, 1000, 3000];
+let limite = (() => { try { return Number(localStorage.getItem("ingdesk.formularios.mostrar")) || 300; } catch { return 300; } })();
 
 export async function render(contenedor, ctx) {
   if (!filtros.desde) filtros.desde = haceDiasISO(14);
@@ -23,6 +25,7 @@ export async function render(contenedor, ctx) {
           <span id="fPlantilla"></span>
           <label class="muted">Enviado del <input id="fDesde" type="date"></label>
           <label class="muted">al <input id="fHasta" type="date"></label>
+          <label class="muted">Mostrar <select id="fLimite">${OPCIONES_LIMITE.map((n) => `<option value="${n}" ${n === limite ? "selected" : ""}>${n}</option>`).join("")}</select></label>
           <button class="btn btn-sm" id="btnBuscar">Buscar</button>
         </div>
       </div>
@@ -68,7 +71,7 @@ export async function render(contenedor, ctx) {
     const conTexto = filtros.texto.trim() !== "";
     const forms = await buscarFormularios({
       texto: filtros.texto, estado: filtros.estados, plantilla: filtros.plantillas,
-      desdeISO: conTexto ? "" : filtros.desde, hastaISO: conTexto ? "" : filtros.hasta, limite: LIMITE,
+      desdeISO: conTexto ? "" : filtros.desde, hastaISO: conTexto ? "" : filtros.hasta, limite,
     });
     const asignaciones = await listarAsignacionesDeCodigos(forms.map((f) => f.codigo));
     const porCodigo = new Map();
@@ -87,7 +90,7 @@ export async function render(contenedor, ctx) {
   };
 
   const pintar = (total = filas.length) => {
-    $("#resumen").textContent = `${total} formulario(s)${total >= LIMITE ? ` — se muestran los ${LIMITE} más recientes; afina la búsqueda para ver otros` : ""}.`;
+    $("#resumen").textContent = `${total} formulario(s)${total >= limite ? ` — se muestran los ${limite} más recientes; sube «Mostrar» o afina la búsqueda para ver otros` : ""}.`;
     $("#filas").innerHTML = filas.map(({ f, auditoria, revisionViva, ultimaRevision, revisable, tipo }) => {
       const cierre = f.estadoSytex === "Aprobado" ? f.aprobadoEl : f.estadoSytex === "Cancelado" ? f.canceladoEl : null;
       const sel = seleccion.has(f.codigo);
@@ -150,6 +153,11 @@ export async function render(contenedor, ctx) {
     }
   });
 
+  $("#fLimite").addEventListener("change", (ev) => {
+    limite = Number(ev.target.value);
+    try { localStorage.setItem("ingdesk.formularios.mostrar", String(limite)); } catch { /* sin almacenamiento */ }
+    buscar().catch((err) => avisar(textoError(err)));
+  });
   mejorarTabla($("#filas").closest("table"), { id: "formularios" });
   await buscar();
 }
