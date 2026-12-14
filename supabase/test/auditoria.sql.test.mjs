@@ -83,7 +83,7 @@ test("estructura de tarea: dos principales, corrección que no corresponde, RE n
 test("asignar: reparto en varios paquetes, validaciones y anti doble asignación", async () => {
   await assert.rejects(asignar(aud1, [{ auditorId: aud1, codigos: ["FO-1"] }]), /coordinador o el apoyo/);
   await assert.rejects(asignar(coord, [{ auditorId: audInactivo, codigos: ["FO-1"] }]), /no está activo/);
-  await assert.rejects(asignar(coord, [{ auditorId: aud1, codigos: ["RE-1"] }]), /principales en estado Enviado/);
+  await assert.rejects(asignar(coord, [{ auditorId: aud1, codigos: ["RE-1"] }]), /principales o correcciones en estado Enviado/);
   const r = await asignar(coord, [
     { auditorId: aud1, codigos: ["FO-1", "FO-2"] },
     { auditorId: aud2, codigos: ["FO-3"] },
@@ -201,7 +201,7 @@ test("revisión de auditoría: mantiene sale de la lista; cambia espera a Sytex"
   assert.equal((await alertas("eliminar_correccion")).some((x) => x.codigo === "FO-31"), true);
 });
 
-test("SLA por plantilla: solo coordinador y solo principales", async () => {
+test("SLA por plantilla: solo coordinador; principales y correcciones, no RE", async () => {
   await assert.rejects(rpc(apoyo, "actualizar_sla_plantilla", { p_plantilla: INST, p_sla_minutos: 18 }), /coordinador/);
   await assert.rejects(rpc(coord, "actualizar_sla_plantilla", { p_plantilla: RE, p_sla_minutos: 5 }), /principal/);
   await rpc(coord, "actualizar_sla_plantilla", { p_plantilla: INST, p_sla_minutos: 18 });

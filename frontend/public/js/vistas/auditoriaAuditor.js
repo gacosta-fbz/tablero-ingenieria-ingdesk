@@ -83,9 +83,11 @@ export async function render(contenedor, yo) {
     const ahora = Date.now();
     const fila = (a) => {
       const f = forms.get(a.codigo);
-      const reF = f?.tarea ? re.get(f.tarea) : null;
+      // El RE solo cuenta para el formulario principal; la corrección se valida sola.
+      const reF = f?.tarea && tipo.get(f.plantilla) === "principal" ? re.get(f.tarea) : null;
       return {
         a, f, re: reF, paquete: paquetes.get(a.paqueteId), slaMin: sla.get(f?.plantilla),
+        correccion: tipo.get(f?.plantilla) === "correccion",
         validacion: estadoValidacion(a, f, reF, yo),
       };
     };
@@ -141,7 +143,7 @@ export async function render(contenedor, yo) {
     const texto = $("#fTexto").value.trim().toLowerCase();
     const lista = filas.filter(({ a, f }) => !texto || [a.codigo, f?.tarea].some((v) => (v || "").toLowerCase().includes(texto)))
       .sort((x, y) => (estaViva(y.a.estado) - estaViva(x.a.estado)) || x.a.asignadoEnMs - y.a.asignadoEnMs);
-    $("#filas").innerHTML = lista.map(({ a, f, re, tiempo, validacion }) => {
+    $("#filas").innerHTML = lista.map(({ a, f, re, tiempo, validacion, correccion }) => {
       const viva = estaViva(a.estado);
       const estado = a.estado === "pendiente"
         ? `<span class="etiqueta-estado ${validacion.clave === "otro_correo" ? "alerta" : validacion.clave === "falta_re" ? "espera" : ""}">${esc(validacion.texto)}</span>`
@@ -150,7 +152,7 @@ export async function render(contenedor, yo) {
         <td><span class="codigo">${esc(a.codigo)}</span> <button class="btn btn-sm" data-copiar="${esc(a.codigo)}" title="Copiar">⧉</button>
           ${re ? `<div><span class="chip" title="Comprobación eléctrica de la misma tarea">RE ${esc(re.codigo)} · ${esc(re.estadoSytex)}</span></div>` : ""}
           <div class="muted codigo">${esc(f?.tarea ?? "")}</div></td>
-        <td>${esc(plantillaCorta(f?.plantilla))}</td>
+        <td>${esc(plantillaCorta(f?.plantilla))}${correccion ? ' <span class="chip">corrección</span>' : ""}</td>
         <td class="muted">${esc(f?.proyecto ?? "")}</td>
         <td data-orden="${tiempo.minutos}"><span class="${viva && tiempo.atrasada ? "etiqueta-estado alerta" : ""}">${formatearMinutos(tiempo.minutos)}${tiempo.sla ? ` / ${tiempo.sla} min` : ""}</span>
           ${viva && tiempo.atrasada ? `<div class="etiqueta-estado alerta">+${formatearMinutos(tiempo.exceso)}</div>` : ""}

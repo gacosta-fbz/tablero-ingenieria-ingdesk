@@ -43,12 +43,13 @@ Necesitas dos cuentas gratuitas, ninguna pide tarjeta de pago:
    `supabase/migrations/0007_novedades.sql`,
    `supabase/migrations/0008_pausas.sql`,
    `supabase/migrations/0009_enlace_solicitudes.sql`,
-   `supabase/migrations/0010_ayuda_entre_todos.sql` y por último
-   `supabase/migrations/0011_prioridad_y_alertas.sql` (en ese orden — cada
+   `supabase/migrations/0010_ayuda_entre_todos.sql`,
+   `supabase/migrations/0011_prioridad_y_alertas.sql` y por último
+   `supabase/migrations/0012_correcciones.sql` (en ese orden — cada
    archivo depende de lo que creó el anterior).
 
 **¿Ya tenías aplicadas algunas?** Corre solo las que faltan, en orden. 0003
-a 0011 se pueden correr más de una vez sin problema. 0004 reemplaza el
+a 0012 se pueden correr más de una vez sin problema. 0004 reemplaza el
 modelo de auditoría anterior: si sus tablas tenían datos, no los borra (las
 renombra con sufijo `_obsoleta`).
 
@@ -191,7 +192,7 @@ el .csv sigue aceptado como alternativa
 
 1. SQL Editor → corre las migraciones que te falten, en orden
    (`0003_interventoria.sql`, `0004_auditoria_paquetes.sql`,
-   `0005_configuracion.sql`, `0006_reparto.sql`, `0007_novedades.sql`, `0008_pausas.sql`, `0009_enlace_solicitudes.sql`, `0010_ayuda_entre_todos.sql`, `0011_prioridad_y_alertas.sql`).
+   `0005_configuracion.sql`, `0006_reparto.sql`, `0007_novedades.sql`, `0008_pausas.sql`, `0009_enlace_solicitudes.sql`, `0010_ayuda_entre_todos.sql`, `0011_prioridad_y_alertas.sql`, `0012_correcciones.sql`).
 2. Edge Functions → `colaboradores` → reemplaza el código por el nuevo
    `supabase/functions/colaboradores/index.ts` → Deploy. (El nuevo trae la
    respuesta CORS que faltaba, editar permisos, el rol de apoyo y el

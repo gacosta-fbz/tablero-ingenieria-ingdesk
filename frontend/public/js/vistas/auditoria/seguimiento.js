@@ -96,7 +96,8 @@ export async function render(contenedor, ctx, nav) {
     const ahora = Date.now();
     filas = asignaciones.map((a) => {
       const f = porCodigo.get(a.codigo);
-      const reF = f?.tarea ? re.get(f.tarea) : null;
+      // El RE solo cuenta para el formulario principal; la corrección se valida sola.
+      const reF = f?.tarea && ctx.tipoPlantilla(f.plantilla) === "principal" ? re.get(f.tarea) : null;
       return {
         a, f, re: reF, paquete: paquetes.get(a.paqueteId),
         // Tiempo neto: descuenta pausas activas, por falla y la espera de ayuda de ese formulario.
@@ -145,7 +146,7 @@ export async function render(contenedor, ctx, nav) {
       return `<tr data-id="${esc(a.id)}" class="${sel ? "fila-sel" : ""} ${viva && tiempo.atrasada ? "fila-atrasada" : ""}">
         <td>${viva ? `<input type="checkbox" ${sel ? "checked" : ""}>` : ""}</td>
         <td><span class="codigo">${esc(a.codigo)}</span><div class="muted codigo">${esc(f?.tarea ?? "")}</div></td>
-        <td>${esc(plantillaCorta(f?.plantilla))}</td>
+        <td>${esc(plantillaCorta(f?.plantilla))}${ctx.tipoPlantilla(f?.plantilla) === "correccion" ? ' <span class="chip">corrección</span>' : ""}</td>
         <td class="muted">${esc(f?.proyecto ?? "")}</td>
         <td>${esc(ctx.nombre(a.auditorId))}</td>
         <td data-orden="${a.asignadoEnMs ?? ""}">${formatearFechaHora(a.asignadoEnMs)}

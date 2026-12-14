@@ -154,6 +154,12 @@ export async function sembrar(db, comoRol) {
   const revisada = nuevo(INST, { estado: "Cancelado", enviadoHace: 3 * D, cierreHace: 3 * D - 2 * H, quien: sytex("andres"), codigo: "FO-26-3099004" });
   // Correctivo cancelado sobre el que coordinación pide revisión.
   const paraRevisar = nuevo(CORR, { estado: "Cancelado", enviadoHace: 2 * D, cierreHace: 2 * D - 3 * H, quien: sytex("camilo"), codigo: "FO-26-3099005" });
+  // Correcciones en Enviado: se auditan en su propia bandeja (por defecto, con quien auditó el principal).
+  nuevo("Ops - Auditoria - Mantenimiento Correctivo Cambio de Equipo", { tarea: paraRevisar.tarea, enviadoHace: 20 * H, codigo: "FO-26-3199005" });
+  const cancelada = nuevo(INST, { estado: "Cancelado", enviadoHace: 2 * D, cierreHace: 2 * D - H, quien: sytex("beatriz"), codigo: "FO-26-3099006" });
+  nuevo("Ops - Instalaciones - Correcion instalaciones", { tarea: cancelada.tarea, enviadoHace: 6 * H, codigo: "FO-26-3199006" });
+  const cancelada2 = nuevo(TRAS, { estado: "Cancelado", enviadoHace: 3 * D, cierreHace: 3 * D - H, quien: sytex("andres"), codigo: "FO-26-3099007" });
+  nuevo("Ops - Instalaciones - Correcion instalaciones", { tarea: cancelada2.tarea, enviadoHace: 4 * H, codigo: "FO-26-3199007" });
 
   await paso(hace(10 * D), "laura", "importar_sytex_lote", { p_filas: JSON.stringify(formularios), p_total_filas: formularios.length, p_sin_cambios: 0 });
 

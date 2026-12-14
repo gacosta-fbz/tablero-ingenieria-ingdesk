@@ -75,11 +75,14 @@ function pintarPlantillas(contenedor, ctx) {
       </p>
       <div class="tabla-scroll"><table>
         <thead><tr><th>Plantilla</th><th>Bloque</th><th>Corrección</th><th>RE</th><th>Tiempo (min)</th><th>Real medido</th></tr></thead>
-        <tbody>${ctx.plantillas.filter((p) => p.tipo === "principal").map((p) => `
+        <tbody>${ctx.plantillas.filter((p) => p.tipo === "principal" || p.tipo === "correccion")
+          .sort((x, y) => (x.tipo === "correccion") - (y.tipo === "correccion")).map((p) => `
           <tr data-plantilla="${esc(p.plantilla)}">
-            <td>${esc(plantillaCorta(p.plantilla))}<div class="muted" style="font-size:11px">${esc(p.plantilla)}</div></td>
+            <td>${esc(plantillaCorta(p.plantilla))}${p.tipo === "correccion" ? ' <span class="chip">corrección</span>' : ""}<div class="muted" style="font-size:11px">${esc(p.plantilla)}</div></td>
             <td>${esc(ETIQUETA_BLOQUE[p.bloque] ?? "—")}</td>
-            <td class="muted">${p.plantillaCorreccion ? esc(plantillaCorta(p.plantillaCorreccion)) : "No lleva"}</td>
+            <td class="muted">${p.tipo === "correccion"
+              ? `Corrige: ${esc(ctx.plantillas.filter((x) => x.plantillaCorreccion === p.plantilla).map((x) => plantillaCorta(x.plantilla)).join(", ") || "—")}`
+              : p.plantillaCorreccion ? esc(plantillaCorta(p.plantillaCorreccion)) : "No lleva"}</td>
             <td>${p.admiteRe ? "Sí" : "No"}</td>
             <td><input type="number" min="1" max="600" value="${p.slaMinutos ?? ""}" style="width:70px"> <button class="btn btn-sm" data-guardar>Guardar</button></td>
             <td class="muted" data-real>—</td>
@@ -87,8 +90,8 @@ function pintarPlantillas(contenedor, ctx) {
         </tbody>
       </table></div>
       <details style="margin-top:10px"><summary>Otras plantillas que se importan</summary>
-        <ul style="margin:6px 0 0 18px">${ctx.plantillas.filter((p) => p.tipo !== "principal").map((p) =>
-          `<li>${esc(p.plantilla)} — <span class="muted">${p.tipo === "re" ? "comprobación eléctrica (RE)" : "corrección"}</span></li>`).join("")}</ul>
+        <ul style="margin:6px 0 0 18px">${ctx.plantillas.filter((p) => p.tipo === "re").map((p) =>
+          `<li>${esc(p.plantilla)} — <span class="muted">comprobación eléctrica (RE)</span></li>`).join("")}</ul>
       </details>
     </div>`;
 

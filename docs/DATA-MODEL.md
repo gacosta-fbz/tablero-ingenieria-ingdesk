@@ -369,6 +369,18 @@ diferencia de una app que depende solo de reglas declarativas, aquí:
   resueltas con la misma nota (máx. 2000 por llamada). Las de `no_auditable`
   se saltan: se confirman o se responden una por una.
 
+## Correcciones como auditorías (0012)
+
+- Los formularios de plantillas tipo `correccion` en Enviado se asignan como
+  cualquier auditoría (`asignar_formularios` acepta principales y correcciones),
+  en su propia bandeja de Asignar. Por defecto se sugieren a quien auditó el
+  principal de la misma tarea (última asignación de auditoría o, si se auditó
+  fuera del tablero, la persona cuyo correo de Sytex cerró el principal).
+- Tienen tiempo estándar propio (al migrar: el menor de sus principales) y se
+  cambia en Configuración → Tiempos por plantilla.
+- Se validan igual que el principal (cerradas por el auditor asignado), sin
+  esperar el RE de la tarea.
+
 ## Límites del plan gratuito de Supabase
 
 - **Proyecto se "pausa" tras 1 semana sin actividad** — se reactiva solo
