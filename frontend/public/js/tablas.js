@@ -49,7 +49,8 @@ function comparar(a, b) {
  * @param {HTMLTableElement} tabla
  * @param {{ id: string, herramientasEn?: HTMLElement }} opciones
  *   id: nombre estable para recordar la configuración;
- *   herramientasEn: dónde poner el botón «Columnas» (por defecto, encima de la tabla).
+ *   herramientasEn: dónde poner el botón «Columnas» (por defecto, al final de la cabecera
+ *   de su tarjeta, arriba a la derecha junto a los demás filtros; si no hay cabecera, encima de la tabla).
  */
 export function mejorarTabla(tabla, { id, herramientasEn = null } = {}) {
   if (!tabla?.tHead?.rows[0] || tabla.dataset.mejorada) return null;
@@ -175,8 +176,11 @@ export function mejorarTabla(tabla, { id, herramientasEn = null } = {}) {
     document.addEventListener("click", (ev) => { if (menu.open && !menu.contains(ev.target)) menu.open = false; });
     pintarMenu();
 
-    if (herramientasEn) {
-      herramientasEn.appendChild(menu);
+    const cabecera = tabla.closest(".card")?.querySelector(":scope > .cabecera-card");
+    const destino = herramientasEn
+      ?? (cabecera ? [...cabecera.children].filter((c) => c.classList.contains("acciones-fila")).at(-1) ?? cabecera : null);
+    if (destino) {
+      destino.appendChild(menu);
     } else {
       const barra = document.createElement("div");
       barra.className = "herramientas-tabla";

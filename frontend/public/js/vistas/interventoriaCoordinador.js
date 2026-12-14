@@ -6,6 +6,7 @@ import {
   esc, mostrarMensaje, ocultarMensaje, textoError, badgeEstado, formatearFechaHora, formatearHoras, pedirDatos,
 } from "../util.js";
 import { duracionEtapa, metricasInterventoria } from "../domain/interventoria.js";
+import { mejorarTabla } from "../tablas.js";
 import {
   progresoHtml, entregableHtml, accionesDisponibles, botonesAccionesHtml, ejecutarAccion, responsablesHtml,
 } from "./etapasComun.js";
@@ -71,7 +72,7 @@ function pintarLista(ctx) {
           <input id="filtroTexto" type="text" placeholder="Buscar proyecto…">
         </div>
       </div>
-      <div class="tabla-scroll"><table>
+      <div class="tabla-alta"><table>
         <thead><tr><th>Proyecto</th><th>Estado</th><th style="min-width:180px">Avance</th><th>Etapa actual</th><th>Responsables</th><th>Horas trabajadas</th></tr></thead>
         <tbody id="tablaProyectos"></tbody>
       </table></div>
@@ -125,6 +126,7 @@ function pintarLista(ctx) {
   };
   contenedor.querySelector("#filtroEstado").addEventListener("change", pintarFilas);
   contenedor.querySelector("#filtroTexto").addEventListener("input", pintarFilas);
+  mejorarTabla(contenedor.querySelector("#tablaProyectos").closest("table"), { id: "proyectos-interventoria" });
   pintarFilas();
 
   contenedor.querySelector("#btnCrearProyecto").addEventListener("click", async (ev) => {
@@ -189,7 +191,7 @@ function pintarDetalle(ctx, proyecto) {
               <td class="muted">${e.fechaInicioMs ? formatearFechaHora(e.fechaInicioMs) : "—"}<br>${e.fechaFinMs ? formatearFechaHora(e.fechaFinMs) : ""}</td>
               <td>${d.inicioMs ? formatearHoras(d.activoMs / MS_H) : "—"}${d.pausadoMs > 0 ? `<div class="muted">+${formatearHoras(d.pausadoMs / MS_H)} pausa</div>` : ""}</td>
               <td>${entregableHtml(e.ubicacionEntregable)}${e.comentarios ? `<div class="muted" title="${esc(e.comentarios)}">💬 comentario</div>` : ""}</td>
-              <td class="acciones-fila">${botonesAccionesHtml(acciones)}</td>
+              <td style="width:1%"><div class="acciones-fila" style="flex-wrap:nowrap">${botonesAccionesHtml(acciones)}</div></td>
             </tr>`;
         }).join("")}</tbody>
       </table></div>

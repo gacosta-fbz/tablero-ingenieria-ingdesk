@@ -23,6 +23,7 @@ function ajustar() {
   const abajo = contenedor ? parseFloat(getComputedStyle(contenedor).paddingBottom) || 0 : MARGEN;
   const limiteBase = window.innerHeight - (relleno + abajo) * zoom;
 
+  const estiradas = new Set();
   for (const caja of raiz.querySelectorAll(".tabla-alta:not([data-alto-fijo])")) {
     if (!caja.offsetParent) continue; // en una pestaña oculta
     const r = caja.getBoundingClientRect();
@@ -31,7 +32,20 @@ function ajustar() {
     const card = caja.closest(".card");
     // La tarjeta llega hasta el borde, descontando su propio margen inferior.
     const limite = limiteBase - (card ? parseFloat(getComputedStyle(card).marginBottom) || 0 : 0) * escala;
-    const debajo = card ? card.getBoundingClientRect().bottom - r.bottom : 0;
+    // Lo que va debajo de la tabla dentro de su tarjeta (barra de acciones, notas…) y el
+    // relleno inferior de la tarjeta. Se suma por partes: la tarjeta puede estar estirada.
+    let debajo = 0;
+    for (let nodo = caja; nodo && nodo !== card; nodo = nodo.parentElement) {
+      for (let el = nodo.nextElementSibling; el; el = el.nextElementSibling) {
+        if (!el.offsetParent) continue;
+        const st = getComputedStyle(el);
+        debajo += el.getBoundingClientRect().height + ((parseFloat(st.marginTop) || 0) + (parseFloat(st.marginBottom) || 0)) * escala;
+      }
+      if (nodo.parentElement && nodo.parentElement !== card) {
+        debajo += (parseFloat(getComputedStyle(nodo.parentElement).paddingBottom) || 0) * escala;
+      }
+    }
+    if (card) debajo += (parseFloat(getComputedStyle(card).paddingBottom) || 0) * escala;
     const disponible = (limite - r.top - debajo) / escala;
     caja.style.maxHeight = `${Math.max(ALTO_MINIMO, Math.floor(disponible))}px`;
     if (card) {
@@ -40,7 +54,22 @@ function ajustar() {
       card.style.minHeight = minimo > ALTO_MINIMO ? `${Math.floor(minimo)}px` : "";
       // Tarjeta en columna: su barra de acciones queda pegada al final de la página aunque haya pocas filas.
       if (!card.classList.contains("card-llena")) card.classList.add("card-llena");
+      estiradas.add(card);
     }
+  }
+
+  // En toda sección (Configuración, Colaboradores, Interventoría, Alertas…): la
+  // última tarjeta visible se estira hasta el final para no dejar espacio vacío.
+  const tarjetas = [...raiz.querySelectorAll(".contenedor .card")]
+    .filter((c) => c.offsetParent && !c.parentElement.closest(".card"));
+  const ultima = tarjetas.at(-1);
+  if (ultima && !estiradas.has(ultima)) {
+    const c = ultima.getBoundingClientRect();
+    const escala = ultima.offsetHeight ? c.height / ultima.offsetHeight : zoom;
+    const margen = (parseFloat(getComputedStyle(ultima).marginBottom) || 0) * escala;
+    // Se mide sin el mínimo anterior para no arrastrar el alto de un ajuste previo.
+    const minimo = (limiteBase - margen - c.top) / escala;
+    ultima.style.minHeight = minimo > 120 ? `${Math.floor(minimo)}px` : "";
   }
 }
 
