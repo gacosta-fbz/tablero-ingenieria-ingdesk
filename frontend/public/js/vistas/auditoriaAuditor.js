@@ -54,7 +54,7 @@ export async function render(contenedor, yo) {
         Una auditoría queda validada cuando la cierras en Sytex con tu usuario y, si la tarea tiene RE, también cierras el RE.
         El tablero lo confirma cada vez que se importa el export de Sytex.
       </p>
-      <div class="tabla-scroll"><table>
+      <div class="tabla-alta"><table>
         <thead><tr><th>Código / tarea</th><th>Plantilla</th><th data-oculta>Proyecto</th><th>Tiempo</th><th>Asignado</th><th>Sytex</th><th>Estado</th><th></th></tr></thead>
         <tbody id="filas"><tr><td colspan="8" class="muted">Cargando…</td></tr></tbody>
       </table></div>
