@@ -180,3 +180,7 @@ input,select,textarea,button{font-weight:inherit}
 .multi-opcion.marcada{background:var(--sel)}
 .multi-check{width:16px;flex:none;color:var(--accent);font-weight:700}
 .multi-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--border);margin-top:6px;padding-top:8px}
+
+/* Tarjeta que llena el alto (altoPantalla.js): la barra de acciones va al final */
+.card-llena{display:flex;flex-direction:column}
+.card-llena>.barra-accion{margin-top:auto}

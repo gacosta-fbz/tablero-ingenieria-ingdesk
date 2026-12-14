@@ -38,6 +38,8 @@ function ajustar() {
       const c = card.getBoundingClientRect();
       const minimo = (limite - c.top) / escala;
       card.style.minHeight = minimo > ALTO_MINIMO ? `${Math.floor(minimo)}px` : "";
+      // Tarjeta en columna: su barra de acciones queda pegada al final de la página aunque haya pocas filas.
+      if (!card.classList.contains("card-llena")) card.classList.add("card-llena");
     }
   }
 }
