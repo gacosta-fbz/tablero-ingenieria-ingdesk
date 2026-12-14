@@ -20,6 +20,10 @@ import { crearSelectorMultiple } from "../../selectorMultiple.js";
 let bloqueActual = "Instalaciones";
 let criterio = "nivelar";
 let plantillasElegidas = []; // filtro de plantillas de la bandeja (vacío = todas)
+// Cantidad de filas a mostrar: se recuerda en este navegador.
+const leerNumero = (clave, defecto) => { try { return Number(localStorage.getItem(clave)) || defecto; } catch { return defecto; } };
+const guardarNumero = (clave, n) => { try { localStorage.setItem(clave, String(n)); } catch { /* sin almacenamiento */ } };
+let mostrar = leerNumero("ingdesk.asignar.mostrar", 100); // 0 = todos
 
 const ETIQUETA_JORNADA = {
   en_jornada: ["En jornada", "ok"],
@@ -106,6 +110,8 @@ export async function render(contenedor, ctx) {
           <button class="btn btn-sm" id="btnLimpiar">Quitar selección</button>
           <button class="btn btn-sm btn-primario" id="btnSugerir" title="Llena la cola de los auditores disponibles hasta ${objetivo} min con lo más antiguo">✨ Sugerir reparto</button>
           <span class="muted" id="conteoVisible"></span>
+          <label class="muted" style="display:flex;gap:6px;align-items:center;margin-left:auto">Mostrar
+            <select id="mostrar">${[25, 50, 100, 200, 500, 0].map((n) => `<option value="${n}" ${n === mostrar ? "selected" : ""}>${n || "Todos"}</option>`).join("")}</select></label>
         </div>
         <div class="tabla-alta">
           <table>
@@ -234,9 +240,11 @@ export async function render(contenedor, ctx) {
   };
 
   const pintarFilas = () => {
-    const lista = visibles();
-    const nPrio = lista.filter(prioritario).length;
-    $("#conteoVisible").textContent = `${lista.length} sin asignar en este filtro${nPrio ? ` · ${nPrio} prioritarios` : ""}`;
+    const todos = visibles();
+    // Se muestran los primeros N (en orden de asignación); «Tomar los N» y «Sugerir» siguen usando todo el filtro.
+    const lista = mostrar ? todos.slice(0, mostrar) : todos;
+    const nPrio = todos.filter(prioritario).length;
+    $("#conteoVisible").textContent = `${lista.length < todos.length ? `Mostrando ${lista.length} de ${todos.length}` : todos.length} sin asignar en este filtro${nPrio ? ` · ${nPrio} prioritarios` : ""}`;
     $("#filas").innerHTML = lista.map((f) => {
       const sel = seleccion.has(f.codigo);
       const dias = Math.floor(minutosEntre(f.enviadoEl, ahora) / 1440);
@@ -366,11 +374,18 @@ export async function render(contenedor, ctx) {
     if (!tr) return;
     if (ev.target.checked) seleccion.add(tr.dataset.codigo); else seleccion.delete(tr.dataset.codigo);
     tr.classList.toggle("fila-sel", ev.target.checked);
-    $("#selTodos").checked = visibles().every((f) => seleccion.has(f.codigo));
+    $("#selTodos").checked = [...$("#filas").querySelectorAll("tr[data-codigo] input")].every((c) => c.checked);
     pintarResumen();
   });
+  // El check del encabezado marca las filas que se ven en la tabla.
   $("#selTodos").addEventListener("change", (ev) => {
-    visibles().forEach((f) => (ev.target.checked ? seleccion.add(f.codigo) : seleccion.delete(f.codigo)));
+    $("#filas").querySelectorAll("tr[data-codigo]").forEach((tr) =>
+      (ev.target.checked ? seleccion.add(tr.dataset.codigo) : seleccion.delete(tr.dataset.codigo)));
+    pintarFilas();
+  });
+  $("#mostrar").addEventListener("change", (ev) => {
+    mostrar = Number(ev.target.value);
+    guardarNumero("ingdesk.asignar.mostrar", mostrar);
     pintarFilas();
   });
   $("#btnLote").addEventListener("click", () => {
