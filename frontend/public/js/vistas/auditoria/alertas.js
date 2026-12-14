@@ -107,7 +107,7 @@ export async function render(contenedor, ctx, nav) {
           ${lista.some((a) => a.codigo) ? `<button class="btn btn-sm" data-copiar="${esc(tipo)}">Copiar códigos</button>` : ""}
         </div>
         <p class="muted" style="margin-bottom:10px">${esc(TIPOS_ALERTA[tipo].ayuda)}${masivo ? "" : " Estas se atienden una por una."}</p>
-        <div class="tabla-alta" style="max-height:420px"><table><tbody>${lista.map((a) => `
+        <div class="tabla-alta" data-alto-fijo style="max-height:420px"><table><tbody>${lista.map((a) => `
           <tr data-id="${esc(a.id)}" class="${seleccion.has(a.id) ? "fila-sel" : ""}">
             <td style="width:28px">${masivo ? `<input type="checkbox" data-sel ${seleccion.has(a.id) ? "checked" : ""}>` : ""}</td>
             <td style="width:150px"><span class="codigo">${esc(a.codigo ?? a.tarea ?? "")}</span>${a.codigo && a.tarea ? `<div class="muted codigo">${esc(a.tarea)}</div>` : ""}</td>
