@@ -59,3 +59,13 @@ test("el principal sí sigue esperando su RE", async () => {
   await importar([fila("FO-2", INST, "T2", "Aprobado", { revisadoPor: "ana@fibrazo.com" }), fila("RE-2", RE, "T2")]);
   assert.equal((await pool.query("select estado from asignaciones where codigo = 'FO-2'")).rows[0].estado, "pendiente");
 });
+
+test("solo cuenta «Revisado por»: con «Aprobado por» y sin revisor queda cerrada por otro", async () => {
+  await importar([fila("FO-3", INST, "T3")]);
+  await asignar([{ auditorId: ana, codigos: ["FO-3"] }]);
+  await importar([fila("FO-3", INST, "T3", "Aprobado", { aprobadoPor: "ana@fibrazo.com" })]);
+  const a = (await pool.query("select estado from asignaciones where codigo = 'FO-3'")).rows[0];
+  assert.equal(a.estado, "cerrada_por_otro");
+  const alerta = (await pool.query("select detalle from alertas where tipo = 'cerrado_por_otro' and codigo = 'FO-3'")).rows[0];
+  assert.ok(alerta, "queda la alerta para la coordinación");
+});

@@ -80,7 +80,7 @@ export async function render(contenedor, ctx) {
     for (const c of correcciones) {
       const p = c.tarea ? principales.find((x) => x.tarea === c.tarea) : null;
       const ultima = p ? historial.filter((a) => a.codigo === p.codigo && a.tipo === "auditoria").sort((x, y) => y.asignadoEnMs - x.asignadoEnMs)[0] : null;
-      const cerro = String(p?.revisadoPor || p?.aprobadoPor || "").trim().toLowerCase();
+      const cerro = String(p?.revisadoPor || "").trim().toLowerCase();
       origen.set(c.codigo, { principal: p ?? null, auditorId: ultima?.auditorId ?? porCorreo.get(cerro) ?? null });
     }
   }

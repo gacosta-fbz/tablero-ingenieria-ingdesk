@@ -169,19 +169,26 @@ test("no auditable: el auditor lo pide, el coordinador responde o confirma", asy
   assert.equal((await alertas("no_auditable")).length, 0);
 });
 
-test("cambio de resultado: alertas para eliminar o generar la corrección", async () => {
+test("regla de corrección: Cancelado ⇒ con corrección, Aprobado ⇒ sin ella; se cierra sola", async () => {
+  const de = (lista) => lista.filter((x) => ["FO-30", "FO-31", "FO-32"].includes(x.codigo)); // otras pruebas dejan sus propios casos
+  // Primera importación ya Cancelado y sin corrección: alerta (no hace falta un cambio previo).
   await importar([fila("FO-30", INST, "T30", "Cancelado"), fila("FO-31", TRAS, "T31", "Aprobado"), fila("FO-32", GARANTIA, "T32", "Cancelado")]);
+  let gen = de(await alertas("generar_correccion"));
+  assert.deepEqual(gen.map((x) => x.codigo), ["FO-30"], "Garantías no lleva corrección");
+  assert.match(gen[0].detalle, /aún no tiene su corrección "Ops - Instalaciones - Correcion instalaciones"/);
   await importar([fila("FO-30", INST, "T30", "Aprobado"), fila("FO-31", TRAS, "T31", "Cancelado"), fila("FO-32", GARANTIA, "T32", "Aprobado")]);
-  const elim = await alertas("eliminar_correccion");
-  const gen = await alertas("generar_correccion");
-  assert.deepEqual(elim.map((x) => x.codigo), ["FO-30"]);
-  assert.match(elim[0].detalle, /eliminar la corrección "Ops - Instalaciones - Correcion instalaciones"/);
+  gen = de(await alertas("generar_correccion"));
   assert.deepEqual(gen.map((x) => x.codigo), ["FO-31"]);
-  assert.equal(elim.concat(gen).some((x) => x.codigo === "FO-32"), false, "Garantías no lleva corrección");
+  assert.equal(de(await alertas("eliminar_correccion")).length, 0, "FO-30 Aprobado y sin corrección: nada que eliminar");
+  const r30 = (await pool.query("select resolucion, resuelta_por from alertas where tipo = 'generar_correccion' and codigo = 'FO-30'")).rows[0];
+  assert.match(r30.resolucion, /ya no está Cancelado/);
+  assert.equal(r30.resuelta_por, null, "la cerró el sistema");
+  // Sytex crea la corrección: al importarla, la alerta se cierra sola.
+  await importar([fila("FO-31C", CORR_INST, "T31")]);
+  assert.equal(de(await alertas("generar_correccion")).length, 0);
+  assert.match((await pool.query("select resolucion from alertas where tipo = 'generar_correccion' and codigo = 'FO-31'")).rows[0].resolucion, /ya aparece en Sytex/);
   const cambios = (await pool.query("select count(*)::int n from formulario_cambios where codigo in ('FO-30','FO-31','FO-32')")).rows[0].n;
   assert.equal(cambios, 3);
-  await rpc(coord, "resolver_alerta", { p_alerta: elim[0].id, p_resolucion: "Corrección eliminada en Sytex" });
-  assert.equal((await alertas("eliminar_correccion")).length, 0);
 });
 
 test("revisión de auditoría: mantiene sale de la lista; cambia espera a Sytex", async () => {
@@ -198,7 +205,13 @@ test("revisión de auditoría: mantiene sale de la lista; cambia espera a Sytex"
   const fin = await asig("FO-31", "revision");
   assert.equal(fin.estado, "completada");
   assert.equal(fin.resultado_revision, "cambia");
-  assert.equal((await alertas("eliminar_correccion")).some((x) => x.codigo === "FO-31"), true);
+  // Aprobado y con corrección: hay que eliminarla.
+  const elim = (await alertas("eliminar_correccion")).filter((x) => x.codigo === "FO-31");
+  assert.equal(elim.length, 1);
+  // Cerrada a mano: no se vuelve a abrir en la siguiente importación (Sytex no avisa cuando se elimina).
+  await rpc(coord, "resolver_alerta", { p_alerta: elim[0].id, p_resolucion: "Corrección eliminada en Sytex" });
+  await importar([fila("FO-31", TRAS, "T31", "Aprobado")]);
+  assert.equal((await alertas("eliminar_correccion")).filter((x) => x.codigo === "FO-31").length, 0);
 });
 
 test("SLA por plantilla: solo coordinador; principales y correcciones, no RE", async () => {

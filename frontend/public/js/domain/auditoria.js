@@ -42,7 +42,8 @@ export function correoEsperado(colaborador) {
 
 /** Correo de quien cerró el formulario según el export de Sytex. */
 export function correoCierre(formulario) {
-  return String(formulario?.revisadoPor || formulario?.aprobadoPor || "").trim().toLowerCase();
+  // Solo "Revisado por": es quien auditó en Sytex. "Aprobado por" no cuenta.
+  return String(formulario?.revisadoPor || "").trim().toLowerCase();
 }
 
 /**
