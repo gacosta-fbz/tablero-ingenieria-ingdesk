@@ -438,3 +438,15 @@ además devuelve los minutos por motivo.
 - Gráficos hechos a mano en `js/graficos.js` (sin librerías), con los colores del tema.
 - Si alguien cierra un formulario fuera de su horario o en el almuerzo, ese tramo cuenta como trabajo
   (`trabajoFueraDeHorario`); la noche o el almuerzo anteriores siguen sin contar.
+
+## Fotos de ayudas y novedades (0017 + js/fotos.js)
+
+- Bucket privado `evidencias` de Supabase Storage (400 KB por archivo, JPEG/PNG/WebP), rutas
+  `<id de la novedad>/<archivo>`. Lo crea la migración (bloque que solo corre donde existe el esquema `storage`).
+- `novedad_fotos(novedad_id, ruta, bytes, subida_por, creada_en, borrada_en)`: el registro de cada foto.
+  `registrar_foto` (autor o coordinación, solicitud abierta, máx. 6 fotos).
+- Son temporales: `fotos_por_borrar()` devuelve las de solicitudes cerradas o con más de 30 días; el tablero
+  las borra de Storage (al cerrar una solicitud y al entrar un coordinador) y llama `marcar_fotos_borradas`.
+  La solicitud, su conversación y la fila de cada foto (con `borrada_en`) se conservan.
+- El tablero achica las fotos de más de ~380 KB (JPEG, lado máximo 1600 px) antes de subirlas; se pueden pegar
+  capturas con Ctrl+V o arrastrarlas.

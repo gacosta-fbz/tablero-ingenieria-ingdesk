@@ -1,6 +1,7 @@
 // Piezas compartidas de las solicitudes (ayuda, bloqueo, ausencia): el
 // diálogo para crearlas, la conversación y las etiquetas.
 import { crearNovedad, listarCategoriasNovedad } from "../../api.js";
+import { campoFotos, subirFotos, htmlFotos } from "../../fotos.js";
 import { esc, formatearFechaHora, formatearMinutos, pedirDatos, textoError, avisar } from "../../util.js";
 import { TIPOS_NOVEDAD, ESTADOS_NOVEDAD, CATEGORIAS_NOVEDAD, situacionNovedad } from "../../domain/novedades.js";
 
@@ -24,6 +25,7 @@ export function htmlConversacion(n, nombreDe) {
     <div class="mensaje-hilo ${m.autorId === n.colaboradorId ? "" : "de-coordinacion"}">
       <div class="muted" style="font-size:11px">${esc(nombreDe(m.autorId))} · ${formatearFechaHora(m.creadoEnMs)}</div>
       <div>${esc(m.texto)}</div>
+      ${m.inicial ? htmlFotos(n) : ""}
     </div>`).join("")}
     ${n.estado === "cerrada" ? `<div class="muted" style="font-size:11px">Cerrada por ${esc(nombreDe(n.cerradaPor))} · ${formatearFechaHora(n.cerradaEnMs)}${n.cierre ? ` — ${esc(n.cierre)}` : ""}</div>` : ""}
   </div>`;
@@ -130,6 +132,8 @@ export async function abrirSolicitud(tipo, { codigos = [], codigo = null } = {})
       ausencia: "Ej.: cita médica",
     }[tipo],
   });
+  const fotos = tipo === "ayuda" || tipo === "novedad" ? campoFotos() : null;
+  if (fotos) campos.push({ nombre: "fotos", tipo: "personalizado", html: fotos.html, conectar: fotos.conectar });
   if (tipo === "ausencia") {
     campos.push({ nombre: "regreso", etiqueta: "Hora estimada de regreso hoy (HH:MM, opcional)", placeholder: "15:30" });
   }
@@ -146,7 +150,12 @@ export async function abrirSolicitud(tipo, { codigos = [], codigo = null } = {})
   const [categoria, ...resto] = tipo === "novedad" ? r.clase.split("|") : [null];
   const subcategoria = tipo === "novedad" ? resto.join("|") : null;
   try {
-    await crearNovedad({ tipo, detalle: r.detalle, codigo: r.codigo || null, regresoEstimadoISO, categoria, subcategoria, enlace: r.enlace || null });
+    const id = await crearNovedad({ tipo, detalle: r.detalle, codigo: r.codigo || null, regresoEstimadoISO, categoria, subcategoria, enlace: r.enlace || null });
+    const archivos = fotos?.archivos() ?? [];
+    if (archivos.length) {
+      const fallas = await subirFotos(id, archivos);
+      if (fallas) avisar(`${fallas} de ${archivos.length} foto(s) no se pudieron subir. La solicitud sí quedó enviada.`);
+    }
     avisar({
       ayuda: `Enviado al equipo y a la coordinación. El reloj de ${r.codigo} queda detenido hasta la primera respuesta.`,
       novedad: "Novedad reportada a la coordinación.",

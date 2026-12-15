@@ -693,6 +693,8 @@ const novedadDesdeFila = (f) => ({
   subcategoria: f.subcategoria,
   enlace: f.enlace,
   mensajes: [],
+  fotos: [], // rutas vigentes en Storage
+  fotosBorradas: 0,
 });
 
 /**
@@ -714,6 +716,14 @@ export async function listarNovedades({ colaboradorId = null, cerradasDesdeISO =
     const porId = new Map(lista.map((n) => [n.id, n]));
     for (const m of msgs || []) {
       porId.get(m.novedad_id)?.mensajes.push({ id: m.id, autorId: m.autor_id, texto: m.texto, creadoEnMs: aMs(m.creado_en) });
+    }
+    const { data: fotos } = await supabase.from("novedad_fotos").select("novedad_id, ruta, borrada_en")
+      .in("novedad_id", lista.map((n) => n.id)).order("creada_en", { ascending: true });
+    for (const f of fotos || []) {
+      const n = porId.get(f.novedad_id);
+      if (!n) continue;
+      if (f.borrada_en) n.fotosBorradas++;
+      else n.fotos.push(f.ruta);
     }
   }
   return lista;
@@ -746,8 +756,36 @@ export const comentarNovedad = ({ novedadId, texto }) =>
 
 export const atenderNovedad = ({ novedadId }) => invocarRpc("atender_novedad", { p_novedad: novedadId });
 
-export const cerrarNovedad = ({ novedadId, cierre = null }) =>
-  invocarRpc("cerrar_novedad", { p_novedad: novedadId, p_cierre: cierre || null });
+export async function cerrarNovedad({ novedadId, cierre = null }) {
+  const r = await invocarRpc("cerrar_novedad", { p_novedad: novedadId, p_cierre: cierre || null });
+  // Al cerrarse (descartada o escalada) sus fotos ya no hacen falta: se borran; el registro queda.
+  limpiarFotosVencidas().catch((e) => console.warn("No se pudieron borrar fotos:", e.message));
+  return r;
+}
+
+// --- Fotos de ayudas y novedades (0017_fotos_novedades.sql, bucket "evidencias") ---
+const BUCKET_FOTOS = "evidencias";
+export async function subirFotoNovedad(novedadId, blob, indice = 0) {
+  const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
+  const ruta = `${novedadId}/${Date.now()}-${indice}.${ext}`;
+  const { error } = await supabase.storage.from(BUCKET_FOTOS).upload(ruta, blob, { contentType: blob.type || "image/jpeg", upsert: false });
+  if (error) throw new Error(error.message);
+  await invocarRpc("registrar_foto", { p_novedad: novedadId, p_ruta: ruta, p_bytes: blob.size });
+  return ruta;
+}
+export async function descargarFoto(ruta) {
+  const { data, error } = await supabase.storage.from(BUCKET_FOTOS).download(ruta);
+  if (error) throw new Error(error.message);
+  return data;
+}
+/** Borra de Storage las fotos de solicitudes cerradas o con más de un mes, y lo deja anotado. */
+export async function limpiarFotosVencidas() {
+  const rutas = (await invocarRpc("fotos_por_borrar", {}) || []).map((f) => f.ruta ?? f);
+  if (!rutas.length) return 0;
+  const { error } = await supabase.storage.from(BUCKET_FOTOS).remove(rutas);
+  if (error) throw new Error(error.message);
+  return invocarRpc("marcar_fotos_borradas", { p_rutas: rutas });
+}
 
 /** Avisa cuando cambian las solicitudes o sus mensajes (Realtime). */
 export function suscribirseANovedades(nombre, callback) {

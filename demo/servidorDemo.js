@@ -73,6 +73,8 @@ export async function crearServidor({ PGlite, pgcrypto, fsBundle, dataDir, alPro
     const url = new URL(typeof entrada === "string" ? entrada : entrada.url);
     const metodo = (init.method || (typeof entrada === "string" ? "GET" : entrada.method) || "GET").toUpperCase();
     const cabeceras = new Headers(init.headers || (typeof entrada === "string" ? undefined : entrada.headers));
+    // --- Storage (fotos de solicitudes): en memoria; se pierden al recargar la página ---
+    if (url.pathname.startsWith("/storage/v1/object/")) return atenderStorage(url, metodo, init.body);
     let cuerpo = {};
     if (init.body) {
       try { cuerpo = JSON.parse(init.body); } catch { cuerpo = {}; }
@@ -87,6 +89,32 @@ export async function crearServidor({ PGlite, pgcrypto, fsBundle, dataDir, alPro
       return responder(status, { code: e.code ?? "XX000", message: e.message, details: e.detail ?? null, hint: e.hint ?? null });
     }
   };
+
+  const archivosDemo = new Map(); // "bucket/ruta" → Blob
+  async function atenderStorage(url, metodo, cuerpo) {
+    const resto = decodeURIComponent(url.pathname.slice("/storage/v1/object/".length));
+    if (metodo === "POST" || metodo === "PUT") {
+      let blob = cuerpo;
+      if (cuerpo instanceof FormData) blob = [...cuerpo.values()].find((v) => v instanceof Blob);
+      if (!(blob instanceof Blob)) return responder(400, { message: "Archivo vacío" });
+      if (blob.size > 400 * 1024) return responder(413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
+      archivosDemo.set(resto, blob);
+      return responder(200, { Key: resto, Id: crypto.randomUUID() });
+    }
+    if (metodo === "GET") {
+      const clave = resto.replace(/^authenticated\//, "");
+      const blob = archivosDemo.get(clave);
+      if (!blob) return responder(404, { statusCode: "404", error: "not_found", message: "Object not found" });
+      return new Response(blob, { status: 200, headers: { "Content-Type": blob.type || "image/jpeg" } });
+    }
+    if (metodo === "DELETE") {
+      let prefijos = [];
+      try { prefijos = JSON.parse(cuerpo).prefixes ?? []; } catch { /* nada */ }
+      for (const r of prefijos) archivosDemo.delete(`${resto}/${r}`);
+      return responder(200, prefijos.map((name) => ({ name })));
+    }
+    return responder(405, { message: "No simulado" });
+  }
 
   async function atender(url, metodo, cuerpo, claims) {
     const ruta = url.pathname;

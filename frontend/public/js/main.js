@@ -3,6 +3,8 @@ import { obtenerColaborador } from "./api.js";
 import { mostrarMensaje, ocultarMensaje, textoError, esc, avisar } from "./util.js";
 import { montarMenuPreferencias } from "./preferencias.js";
 import { iniciarPresencia, detenerPresencia } from "./presencia.js";
+import { activarFotos } from "./fotos.js";
+import { limpiarFotosVencidas } from "./api.js";
 import { activarAltoPantalla } from "./altoPantalla.js";
 import * as vistaColaboradores from "./vistas/colaboradores.js";
 import * as vistaAuditoriaCoordinador from "./vistas/auditoriaCoordinador.js";
@@ -64,6 +66,7 @@ document.getElementById("btnDefinirContrasena").addEventListener("click", async 
 document.getElementById("btnLogout").addEventListener("click", () => supabase.auth.signOut());
 montarMenuPreferencias(document.getElementById("topbarDerecha"));
 activarAltoPantalla();
+activarFotos(document.getElementById("appPantalla"));
 
 let pestanas = [];
 let uidPintado = null; // para no redibujar todo en cada renovación de token
@@ -129,6 +132,8 @@ async function mostrarSesion(usuario) {
   firmaPerfil = firmar(colaborador);
   iniciarVigilancia();
   iniciarPresencia({ ...colaborador, uid: colaborador.uid ?? usuario.id });
+  // Fotos de solicitudes cerradas o de más de un mes: se borran (el registro queda).
+  if (colaborador.permisos?.coordinadorAuditoria) limpiarFotosVencidas().catch((e) => console.warn("Limpieza de fotos:", e.message));
 }
 
 // --- Revisión de la sesión en segundo plano -------------------------------

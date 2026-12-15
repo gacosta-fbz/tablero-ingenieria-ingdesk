@@ -88,6 +88,8 @@ export function pedirDatos({ titulo, descripcion = "", textoAceptar = "Aceptar",
     const dialogo = document.createElement("dialog");
     dialogo.className = "dialogo";
     const htmlCampo = (c) => {
+      // Campo hecho por otro módulo (p. ej. fotos): trae su propio HTML y su conexión.
+      if (c.tipo === "personalizado") return c.html;
       const id = `dlg_${c.nombre}`;
       let control;
       if (c.tipo === "textarea") {
@@ -125,6 +127,7 @@ export function pedirDatos({ titulo, descripcion = "", textoAceptar = "Aceptar",
         </div>
       </form>`;
     document.body.appendChild(dialogo);
+    for (const c of campos) if (c.tipo === "personalizado") c.conectar?.(dialogo);
 
     const cerrar = (valor) => {
       dialogo.close();
@@ -137,6 +140,7 @@ export function pedirDatos({ titulo, descripcion = "", textoAceptar = "Aceptar",
       ev.preventDefault();
       const resultado = {};
       for (const c of campos) {
+        if (c.tipo === "personalizado") continue;
         const el = dialogo.querySelector(`#dlg_${c.nombre}`);
         let valor = c.tipo === "multiselect"
           ? Array.from(el.selectedOptions).map((o) => o.value)
