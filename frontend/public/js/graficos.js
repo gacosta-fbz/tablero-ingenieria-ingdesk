@@ -68,7 +68,7 @@ export function barrasHorizontales(el, { filas, referencia = null, max = null, v
   el.innerHTML = `
     <div class="g-barras">
       ${filas.map((f, i) => `
-        <div class="g-fila" ${f.tip ? `data-tip="${i}" tabindex="0"` : ""}>
+        <div class="g-fila" ${f.id ? `data-uid="${esc(f.id)}"` : ""} ${f.tip ? `data-tip="${i}" tabindex="0"` : ""}>
           <div class="g-etiqueta">${esc(f.etiqueta)}${f.nota ? `<span class="muted">${esc(f.nota)}</span>` : ""}</div>
           <div class="g-pista">
             ${!f.valor ? "" : `<div class="g-barra ${f.tenue ? "tenue" : ""}" style="width:${pos(f.valor)}"></div>`}

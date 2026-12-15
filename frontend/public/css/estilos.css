@@ -223,3 +223,4 @@ html[data-tema="claro"]{--serie-1:#257de0;--serie-1-tenue:rgba(37,125,224,.35)}
 .grafico-tooltip .tt-titulo{font-weight:700;margin-bottom:4px}
 .grafico-tooltip .tt-linea{display:flex;justify-content:space-between;gap:12px;color:var(--text2)}
 .grafico-tooltip .tt-linea strong{color:var(--text);font-variant-numeric:tabular-nums}
+.enlace{color:var(--accent);text-decoration:none}.enlace:hover{text-decoration:underline}

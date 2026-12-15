@@ -17,23 +17,29 @@ const fechaCorta = (iso) => {
   return new Date(a, m - 1, d).toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
 };
 
-export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
+// `alVolver`: cuando la coordinación lo abre para un auditor, muestra su nombre y un botón para volver.
+export async function render(contenedor, yo, { zona = "America/Bogota", alVolver = null } = {}) {
+  const ajeno = !!alVolver;
   contenedor.innerHTML = `
     <div class="card">
       <div class="cabecera-card">
-        <h3>Histórico y rendimiento</h3>
+        <div class="acciones-fila">
+          ${ajeno ? '<button class="btn btn-sm" id="hVolver">← Volver al equipo</button>' : ""}
+          <h3>${ajeno ? `Histórico de ${esc(yo.nombre)}` : "Histórico y rendimiento"}</h3>
+        </div>
         <select id="hPeriodo">
           <option value="7">Últimos 7 días</option>
           <option value="30">Últimos 30 días</option>
           <option value="90">Últimos 90 días</option>
         </select>
       </div>
-      <p class="muted">Cuenta lo que cerraste en el periodo. <strong>Ritmo</strong> = tiempo estándar de las plantillas ÷ tu tiempo efectivo:
+      <p class="muted">Cuenta lo que ${ajeno ? "cerró" : "cerraste"} en el periodo. <strong>Ritmo</strong> = tiempo estándar de las plantillas ÷ ${ajeno ? "su" : "tu"} tiempo efectivo:
       100 % es ir justo al estándar; más de 100 %, más rápido. El tiempo efectivo de cada formulario va desde tu cierre anterior
       (o su asignación, si llegó después) hasta su cierre, sin pausas, esperas de ayuda, almuerzo, tiempo fuera del horario, ausencias ni revisiones, y con un tope de ${MAX_EFECTIVO_MIN} min.</p>
     </div>
     <div id="hCuerpo"><p class="muted">Cargando…</p></div>`;
   const $ = (s) => contenedor.querySelector(s);
+  if (ajeno) $("#hVolver").addEventListener("click", alVolver);
   $("#hPeriodo").value = String(dias);
   $("#hPeriodo").addEventListener("change", (ev) => {
     dias = Number(ev.target.value);
@@ -94,7 +100,7 @@ export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
               <td data-orden="${x.efectivoMin ?? ""}">${x.efectivoMin == null ? "—" : `<span class="${x.aTiempo === false ? "etiqueta-estado alerta" : ""}">${formatearMinutos(x.efectivoMin)}</span>`}</td>
               <td data-orden="${x.slaMin ?? ""}">${x.slaMin ? `${x.slaMin} min` : "—"}</td>
               <td>${etiquetaEstado(x.estado)}</td>
-            </tr>`).join("") || '<tr><td colspan="9" class="muted">No cerraste formularios en este periodo.</td></tr>'}</tbody>
+            </tr>`).join("") || `<tr><td colspan="9" class="muted">${ajeno ? "No cerró" : "No cerraste"} formularios en este periodo.</td></tr>`}</tbody>
           </table></div>
         </div>
         <div class="card">
@@ -121,7 +127,7 @@ export async function render(contenedor, yo, { zona = "America/Bogota" } = {}) {
     columnas(cuerpo.querySelector("#gMisDias"), {
       columnas: serie.map((d) => ({ etiqueta: fechaCorta(d.fecha), valor: d.validadas,
         tip: htmlTip(fechaCorta(d.fecha), [["Validadas", String(d.validadas)], ["A tiempo", pct(d.pctATiempo)], ["Ritmo", pct(d.ritmo)]]) })),
-      vacio: "No validaste formularios en este periodo.",
+      vacio: ajeno ? "No validó formularios en este periodo." : "No validaste formularios en este periodo.",
     });
     const porPlantilla = new Map();
     for (const x of r.filas.filter((f) => f.cuenta)) {
